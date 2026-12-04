@@ -7,3 +7,6 @@ src/generated
 .DS_Store
 *.tsbuildinfo
 next-env.d.ts
+
+# ШУТИС-ийн сайтаас татсан судалгааны материал (зөвхөн локал, ~735 MB)
+/shutis/
