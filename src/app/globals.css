@@ -221,25 +221,39 @@
     box-shadow: var(--shadow);
   }
 
-  /* Картын дотор буй гарчгийг картын ирмэг хүртэл сунгаж, порталын
-     хажуугийн картуудтай ижил харагдуулна (p-5 = 20px). */
+  /* Хэсгийн гарчиг. Картын ДОТОР бол картын ирмэг хүртэл сунасан,
+     төвлөрсөн, доороо зураастай толгой болно (порталын хажуугийн карт
+     шиг). Картын гадна бол энгийн зүүн тийш гарчиг. Сөрөг зай нь картын
+     дотоод зайтай (p-4 = 16px, p-5 = 20px) яг тэнцэх ёстой — эс бөгөөс
+     зураас картаас цухуйна. */
   .sec-title {
-    text-align: center;
     font-size: 15px;
     font-weight: 600;
+    color: var(--ink);
+  }
+  .card .sec-title:first-child,
+  .card > :first-child > .sec-title:first-child {
+    text-align: center;
     margin: -20px -20px 16px;
     padding: 13px 16px;
     border-bottom: 1px solid var(--line);
-    color: var(--ink);
+  }
+  .card.p-4 .sec-title:first-child,
+  .card.p-4 > :first-child > .sec-title:first-child {
+    margin: -16px -16px 14px;
+  }
+  @media (min-width: 640px) {
+    .card.sm\:p-5 .sec-title:first-child,
+    .card.sm\:p-5 > :first-child > .sec-title:first-child {
+      margin: -20px -20px 16px;
+    }
   }
 
-  /* Порталын хажуугийн картын гарчиг — төвлөрсөн, тусгаарлагчтай */
+  /* Жагсаалтын мөрийн гарчиг (санаачилга, хүсэлтийн карт). */
   .card-title {
-    text-align: center;
-    font-size: 15px;
+    font-size: 15.5px;
     font-weight: 600;
-    padding: 14px 16px;
-    border-bottom: 1px solid var(--line);
+    line-height: 1.4;
     color: var(--ink);
   }
 
