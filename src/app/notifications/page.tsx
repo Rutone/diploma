@@ -10,7 +10,6 @@ import { relative } from "@/lib/format";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Мэдэгдэл" };
 
-
 export default async function NotificationsPage() {
   const user = await currentUser();
   if (!user) redirect("/auth/login");

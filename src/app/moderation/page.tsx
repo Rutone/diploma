@@ -16,7 +16,6 @@ import { fmtDate } from "@/lib/format";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Модерацын самбар" };
 
-
 export default async function ModerationPage() {
   const user = await currentUser();
   if (!user) redirect("/auth/login");

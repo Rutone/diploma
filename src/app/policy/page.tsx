@@ -9,7 +9,6 @@ import { fmtNum } from "@/lib/format";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Журам, бодлого" };
 
-
 function Section({
   id,
   title,

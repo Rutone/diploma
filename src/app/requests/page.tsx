@@ -9,7 +9,6 @@ import { IconPlus } from "@/components/icons";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Миний санал, гомдол" };
 
-
 export default async function MyRequestsPage() {
   const user = await currentUser();
   if (!user) redirect("/auth/login");

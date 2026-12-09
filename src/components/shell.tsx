@@ -32,6 +32,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/requests\/new$/, "Санал, гомдол илгээх"],
   [/^\/requests/, "Миний санал, гомдол"],
   [/^\/unit/, "Нэгжийн самбар"],
+  [/^\/moderation\/report/, "А/106 тайлан"],
   [/^\/moderation/, "Модерацын самбар"],
   [/^\/admin/, "Админ самбар"],
   [/^\/notifications/, "Мэдэгдэл"],
@@ -59,6 +60,7 @@ type NavEntry =
 function leafActive(path: string, href: string): boolean {
   if (href === "/") return path === "/" || (path.startsWith("/initiatives/") && path !== "/initiatives/new");
   if (href === "/requests") return path === "/requests" || (path.startsWith("/requests/") && path !== "/requests/new");
+  if (href === "/moderation") return path === "/moderation" || path.startsWith("/moderation/requests/");
   return path === href || path.startsWith(href + "/");
 }
 
@@ -125,7 +127,10 @@ export default function Shell({
   const manage: NavLeaf[] = [
     ...(user && user.desk !== null ? [{ href: "/unit", label: "Нэгжийн самбар", count: user.desk }] : []),
     ...(user && (user.role === "MODERATOR" || user.role === "ADMIN")
-      ? [{ href: "/moderation", label: "Модерацын самбар", count: user.queue ?? 0 }]
+      ? [
+          { href: "/moderation", label: "Модерацын самбар", count: user.queue ?? 0 },
+          { href: "/moderation/report", label: "А/106 тайлан, бүртгэл" },
+        ]
       : []),
     ...(user && user.role === "ADMIN" ? [{ href: "/admin", label: "Админ самбар" }] : []),
   ];

@@ -13,7 +13,6 @@ import { fmtDate } from "@/lib/format";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Хүсэлт чиглүүлэх" };
 
-
 /**
  * Модераторын хүсэлтийн дэлгэрэнгүй (FR-21).
  *

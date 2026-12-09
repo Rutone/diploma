@@ -19,7 +19,6 @@ import { getDeadlineParams } from "@/lib/settings";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Санал, гомдол" };
 
-
 export default async function RequestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: raw } = await params;
   const id = Number(raw);

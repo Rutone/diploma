@@ -12,7 +12,6 @@ import { IconArrowRight, IconChevronDown, IconUser } from "@/components/icons";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Нэвтрэх" };
 
-
 /**
  * Нэвтрэх хуудас.
  *

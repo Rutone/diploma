@@ -14,7 +14,6 @@ import { fmtDate } from "@/lib/format";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Хүсэлт шийдвэрлэх" };
 
-
 export default async function UnitRequestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: raw } = await params;
   const id = Number(raw);

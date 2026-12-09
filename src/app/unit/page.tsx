@@ -21,7 +21,6 @@ import {
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Нэгжийн самбар" };
 
-
 export default async function UnitDeskPage() {
   const user = await currentUser();
   if (!user) redirect("/auth/login");

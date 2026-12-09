@@ -21,7 +21,6 @@ import { fmtDateTime, fmtNum } from "@/lib/format";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Админ самбар" };
 
-
 /**
  * Админ самбар — NFR-13.
  *

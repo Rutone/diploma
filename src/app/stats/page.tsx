@@ -10,7 +10,6 @@ import ChartTooltips from "@/components/chart-tooltip";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Нээлттэй статистик" };
 
-
 /** Хугацаандаа хариулсан хувийн зорилт — графикийн зураас ба хүснэгтийн өнгөний босго. */
 const ON_TIME_TARGET = 80;
 

@@ -651,6 +651,15 @@ export function CommentForm({ initiativeId }: { initiativeId: number }) {
   );
 }
 
+/** Хэвлэх товч — хэвлэхэд толгой, цэс нуугдана (globals.css-ийн @media print). */
+export function PrintButton({ label = "Хэвлэх" }: { label?: string }) {
+  return (
+    <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.print()}>
+      {label}
+    </button>
+  );
+}
+
 /* ═══ Хаалттай хүсэлтийн харилцан яриа (А/106-ийн 7.3.2) ═════════ */
 
 export function MessageForm({

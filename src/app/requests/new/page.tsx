@@ -10,7 +10,6 @@ import { getDeadlineParams } from "@/lib/settings";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Санал, гомдол илгээх" };
 
-
 export default async function NewRequestPage() {
   const user = await currentUser();
   if (!user) redirect("/auth/login");

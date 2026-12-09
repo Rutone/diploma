@@ -12,7 +12,6 @@ import { NewInitiativeForm } from "./NewForm";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Санаачилга дэвшүүлэх" };
 
-
 export default async function NewInitiativePage({
   searchParams,
 }: {

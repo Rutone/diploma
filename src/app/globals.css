@@ -1496,3 +1496,79 @@ main table th {
     .skeleton { animation: none; }
   }
 }
+
+/* ═══ Хүснэгт, сегмент сонголт (А/106 тайлан) ════════════════════════ */
+@layer components {
+  .table-wrap { overflow-x: auto; }
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+  }
+  .data-table th,
+  .data-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+  .data-table thead th {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-3);
+    background: var(--surface-2);
+    white-space: nowrap;
+  }
+  .data-table tbody th,
+  .data-table tfoot th { font-weight: 500; color: var(--ink); }
+  .data-table tfoot th,
+  .data-table tfoot td {
+    font-weight: 600;
+    border-top: 2px solid var(--line-2);
+    border-bottom: 0;
+  }
+  .data-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  .seg {
+    display: inline-flex;
+    padding: 3px;
+    gap: 2px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+  }
+  .seg-item {
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .seg-item:hover { color: var(--ink); }
+  .seg-item[data-active="true"] {
+    background: var(--surface);
+    color: var(--brand-ink);
+    font-weight: 600;
+    box-shadow: var(--shadow);
+  }
+
+  .print-only { display: none; }
+}
+
+/* ═══ Хэвлэх ═══════════════════════════════════════════════════════
+   Тайлан, хүсэлтийн баримтыг хэвлэхэд толгой, цэс, хөл, товчлуурууд
+   нуугдаж, цагаан цаасан дээр хар бэхээр гарна.                       */
+@media print {
+  .site-head, .mainnav, .site-footer, .site-footer-top, .page-head,
+  .no-print, nextjs-portal { display: none !important; }
+  .print-only { display: block !important; }
+  html, body { background: #fff !important; color: #000 !important; }
+  :root, :root[data-theme="dark"] {
+    --paper: #fff; --surface: #fff; --surface-2: #f3f3f3;
+    --ink: #000; --ink-2: #222; --ink-3: #444; --line: #ccc; --line-2: #999;
+    --brand-ink: #000; --brand-soft: #eee;
+  }
+  .card { box-shadow: none !important; border: 1px solid #bbb !important; break-inside: avoid; }
+  main { padding: 0 !important; }
+  a { color: inherit !important; text-decoration: none !important; }
+}
