@@ -3,17 +3,30 @@ const MN_MONTHS = [
   "7-р сар", "8-р сар", "9-р сар", "10-р сар", "11-р сар", "12-р сар",
 ];
 
+/**
+ * Улаанбаатарын цаг (UTC+8, зуны цаг хэрэглэдэггүй).
+ *
+ * Сервер (Vercel) UTC-ээр ажилладаг тул `getDate()` шууд хэрэглэвэл УБ-ийн
+ * 00:00–08:00 хооронд үүссэн бичлэг өмнөх өдрийн огноотой харагдана.
+ * Огноог үргэлж УБ-ийн цагаар харуулахын тулд 8 цаг нэмээд UTC талбаруудыг
+ * уншина — сервер, хөтөч хоёр ижил үр дүн өгнө.
+ */
+const UB_OFFSET_MS = 8 * 3600_000;
+function ub(d: Date | string): Date {
+  return new Date(new Date(d).getTime() + UB_OFFSET_MS);
+}
+
 export function fmtDate(iso?: string | null) {
   if (!iso) return "—";
-  const d = new Date(iso);
-  return `${d.getFullYear()} оны ${MN_MONTHS[d.getMonth()]} ${d.getDate()}`;
+  const d = ub(iso);
+  return `${d.getUTCFullYear()} оны ${MN_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
 
 export function fmtDateTime(iso?: string | null) {
   if (!iso) return "—";
-  const d = new Date(iso);
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mm = String(d.getMinutes()).padStart(2, "0");
+  const d = ub(iso);
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const mm = String(d.getUTCMinutes()).padStart(2, "0");
   return `${fmtDate(iso)}, ${hh}:${mm}`;
 }
 
@@ -97,6 +110,7 @@ const MN_WEEKDAYS = [
 ];
 
 /** "2026 оны есдүгээр сарын 13, Ням гараг" — порталын толгойн огнооны хэлбэр */
-export function fmtLongDate(d: Date = new Date()) {
-  return `${d.getFullYear()} оны ${MN_MONTH_WORDS[d.getMonth()]} сарын ${d.getDate()}, ${MN_WEEKDAYS[d.getDay()]}`;
+export function fmtLongDate(at: Date = new Date()) {
+  const d = ub(at);
+  return `${d.getUTCFullYear()} оны ${MN_MONTH_WORDS[d.getUTCMonth()]} сарын ${d.getUTCDate()}, ${MN_WEEKDAYS[d.getUTCDay()]}`;
 }

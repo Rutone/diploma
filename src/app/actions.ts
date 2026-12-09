@@ -216,6 +216,24 @@ export async function closeRequest(_prev: unknown, fd: FormData): Promise<Action
   return { ok: true, info: "Хүсэлт хаагдлаа. Үнэлгээ өгсөнд баярлалаа." };
 }
 
+/** Харилцан ярианд мессеж бичих — илгээгч, нэгж, модератор аль аль нь. */
+export async function postRequestMessage(_prev: unknown, fd: FormData): Promise<ActionResult> {
+  const user = await currentUser();
+  if (!user) return err("Нэвтэрсэн байх шаардлагатай.");
+
+  const id = Number(fd.get("id"));
+  const res = await Requests.postMessage(id, user, {
+    body: String(fd.get("body") ?? ""),
+    internal: fd.get("internal") === "on",
+  });
+  if (!res.ok) return err(res.error);
+
+  revalidatePath(`/requests/${id}`);
+  revalidatePath(`/unit/requests/${id}`);
+  revalidatePath(`/moderation/requests/${id}`);
+  return { ok: true };
+}
+
 /* ═══ Санал, гомдол — нэгж ═══════════════════════════════════════ */
 
 export async function unitOpen(fd: FormData): Promise<void> {

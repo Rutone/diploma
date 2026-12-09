@@ -1,4 +1,4 @@
-import Link from "next/link";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth/session";
 import { listNotifications, unreadCount } from "@/lib/domain/notifications";
@@ -8,6 +8,8 @@ import { readAllNotifications } from "@/app/actions";
 import { relative } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Мэдэгдэл" };
+
 
 export default async function NotificationsPage() {
   const user = await currentUser();
@@ -47,14 +49,18 @@ export default async function NotificationsPage() {
               style={n.readAt ? undefined : { borderLeft: "3px solid var(--brand)" }}
             >
               <div className="flex flex-wrap items-center gap-2 mb-1">
-                <Badge tone={NOTIFICATION_KINDS[n.kind].tone}>{n.kind === "DUE_SOON" ? "Сануулга" : n.kind === "OVERDUE" ? "Хугацаа хэтэрсэн" : n.kind === "THRESHOLD_MET" ? "Босго давсан" : n.kind === "RESPONSE_POSTED" ? "Албан хариу" : n.kind === "MODERATION_NEEDED" ? "Хяналт" : n.kind === "REQUEST_ROUTED" ? "Чиглүүлсэн" : "Төлөв"}</Badge>
+                <Badge tone={NOTIFICATION_KINDS[n.kind].tone}>
+                  {NOTIFICATION_KINDS[n.kind].label}
+                </Badge>
                 <span className="text-[12.5px] text-ink3">{relative(n.createdAt.toISOString())}</span>
               </div>
               <div className="text-[14.5px] font-medium">
                 {n.href ? (
-                  <Link href={n.href} className="link">
+                  // Энгийн <a>: route handler мэдэгдлийг уншсан болгодог тул
+                  // <Link>-ийн prefetch үүнийг урьдчилан дуудах ёсгүй.
+                  <a href={`/notifications/${n.id}`} className="link">
                     {n.title}
-                  </Link>
+                  </a>
                 ) : (
                   n.title
                 )}

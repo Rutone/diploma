@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -13,6 +14,8 @@ import { RouteForm } from "@/components/client";
 import { fmtDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Модерацын самбар" };
+
 
 export default async function ModerationPage() {
   const user = await currentUser();
@@ -129,7 +132,11 @@ export default async function ModerationPage() {
                 <span className="text-[13px] text-ink3 tabular-nums">{requestCode(r)}</span>
                 <span className="text-[13px] text-ink3">{r.category.name}</span>
               </div>
-              <h4 className="card-title">{r.title}</h4>
+              <h4 className="card-title">
+                <Link href={`/moderation/requests/${r.id}`} className="link">
+                  {r.title}
+                </Link>
+              </h4>
               <p className="text-[14px] text-ink2 mt-2 leading-relaxed line-clamp-3">{r.body}</p>
               <div className="mt-2">
                 <Deadline at={r.dueAt} prefix="хариу өгөхөд " />

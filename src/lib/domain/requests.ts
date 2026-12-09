@@ -461,6 +461,69 @@ export function canConvert(
   return r.status === "ANSWERED" || r.status === "OVERDUE" || r.status === "CLOSED";
 }
 
+/* ═══ Харилцан яриа — нэмэлт мэдээлэл (А/106-ийн 7.3.2) ══════════
+   Нэгж илгээгчээс тодруулга асууж, илгээгч нэмэлт мэдээлэл өгнө.
+   internal = true нь нэгж, модераторын дотоод тэмдэглэл бөгөөд
+   илгээгчид ХЭЗЭЭ Ч харагдахгүй. Мессеж хариу өгөх хугацааг
+   зогсоохгүй, сунгахгүй — хугацаа хуулиар тоологдсоор байна.        */
+
+export const MESSAGE_LIMITS = { min: 2, max: 2000 } as const;
+
+/** Хаагдсан, санаачилга болсон хүсэлтэд мессеж бичихгүй — түүх нь хөлдөнө. */
+const MESSAGE_CLOSED: RequestStatus[] = ["CLOSED", "CONVERTED"];
+
+export async function postMessage(
+  requestId: number,
+  user: { id: string; name: string; role: string; unitId: string | null },
+  input: { body: string; internal: boolean }
+): Promise<DomainResult<{ id: number }>> {
+  const body = input.body.trim();
+  if (body.length < MESSAGE_LIMITS.min) return fail("Мессеж хоосон байна.");
+  if (body.length > MESSAGE_LIMITS.max)
+    return fail(`Мессеж ${MESSAGE_LIMITS.max} тэмдэгтээс урт байж болохгүй.`);
+
+  const r = await prisma.request.findUnique({ where: { id: requestId } });
+  if (!r) return fail("Хүсэлт олдсонгүй.");
+  if (!canView(r, user)) return fail("Энэ хүсэлтэд хандах эрхгүй байна.");
+  if (MESSAGE_CLOSED.includes(r.status))
+    return fail("Хаагдсан хүсэлтэд мессеж бичих боломжгүй.");
+
+  const isAuthor = r.authorId === user.id;
+  // Илгээгч дотоод тэмдэглэл бичихгүй: түүний бичсэн бүхэн нэгжид харагдана.
+  const internal = isAuthor ? false : input.internal;
+
+  const id = await prisma.$transaction(async (tx) => {
+    const m = await tx.requestMessage.create({
+      data: { requestId, authorId: user.id, body, internal },
+    });
+
+    if (isAuthor) {
+      // Илгээгч → нэгж (нэгжгүй бол модератор).
+      const note = {
+        kind: "MESSAGE" as const,
+        title: "Илгээгч нэмэлт мэдээлэл бичлээ",
+        body: r.title,
+      };
+      if (r.unitId) await notifyUnit(r.unitId, { ...note, href: `/unit/requests/${requestId}` }, tx);
+      else await notifyRole("MODERATOR", { ...note, href: `/moderation/requests/${requestId}` }, tx);
+    } else if (!internal && r.authorId) {
+      await notify(
+        {
+          userId: r.authorId,
+          kind: "MESSAGE",
+          title: "Хариуцсан нэгж танд мессеж бичлээ",
+          body: r.title,
+          href: `/requests/${requestId}`,
+        },
+        tx
+      );
+    }
+    return m.id;
+  });
+
+  return ok({ id });
+}
+
 /* ═══ Харах эрх (FR-07, NFR-06) ══════════════════════════════════ */
 
 export function canView(
@@ -472,6 +535,25 @@ export function canView(
   if (user.role === "MODERATOR" || user.role === "ADMIN") return true;
   if (user.role === "UNIT_STAFF" && r.unitId !== null && r.unitId === user.unitId) return true;
   return false;
+}
+
+/**
+ * Түүх, харилцан ярианд харагдах хүний нэр.
+ *
+ * Нэрээ нууцалсан хүсэлтэд илгээгчийн өөрийнх нь үйлдлийг (илгээх, хаах,
+ * мессеж бичих) actor холбоосоор нь нэрлэвэл нууцлал задарна. Иймд
+ * илгээгч өөрөө хийсэн мөрийг үргэлж нууц шошгоор харуулна.
+ */
+export const ANONYMOUS_LABEL = "Нэрээ нууцалсан илгээгч";
+
+export function actorNameFor(
+  r: { anonymous: boolean; authorId: string | null },
+  actorId: string | null,
+  actorName: string | null | undefined,
+  fallback: string
+): string {
+  if (r.anonymous && actorId !== null && actorId === r.authorId) return ANONYMOUS_LABEL;
+  return actorName ?? fallback;
 }
 
 /* ═══ Уншилт ═════════════════════════════════════════════════════ */

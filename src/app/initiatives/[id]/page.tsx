@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -31,6 +32,26 @@ import { deleteComment } from "@/app/actions";
 import { fmtDate, shortName } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Хуудасны гарчиг = санаачилгын нэр. Нийтэд нээлттэй төлөвт л жинхэнэ
+ * нэрийг гаргана — хянагдаж буй, татгалзсан санаачилгын нэр таб, түүх,
+ * хуваалцсан холбоосоор задрах ёсгүй.
+ */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const id = Number((await params).id);
+  if (!Number.isInteger(id)) return { title: "Санаачилга" };
+  const i = await prisma.initiative.findUnique({
+    where: { id },
+    select: { title: true, summary: true, status: true },
+  });
+  if (!i || !PUBLIC_STATUSES.includes(i.status)) return { title: "Санаачилга" };
+  return { title: i.title, description: i.summary };
+}
 
 function statusLabel(s: string) {
   return INITIATIVE_STATUS[s as keyof typeof INITIATIVE_STATUS]?.label ?? s;

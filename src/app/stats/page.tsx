@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { calibrate } from "@/lib/rules/threshold";
 import { getThresholdParams } from "@/lib/settings";
@@ -7,6 +8,8 @@ import { BarList, Meter, SegmentedBar, UnitMeterList } from "@/components/charts
 import ChartTooltips from "@/components/chart-tooltip";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Нээлттэй статистик" };
+
 
 /** Хугацаандаа хариулсан хувийн зорилт — графикийн зураас ба хүснэгтийн өнгөний босго. */
 const ON_TIME_TARGET = 80;

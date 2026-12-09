@@ -107,6 +107,7 @@ enum NotificationKind {
   OVERDUE
   MODERATION_NEEDED
   REQUEST_ROUTED
+  MESSAGE // Хаалттай хүсэлтийн харилцан ярианд шинэ мессеж ирсэн
 }
 
 /* ═══ Лавлах хүснэгтүүд ══════════════════════════════════════════ */

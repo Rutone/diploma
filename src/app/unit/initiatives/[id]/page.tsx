@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { can, currentUser } from "@/lib/auth/session";
@@ -16,6 +17,8 @@ import { AnswerForm, Countdown } from "@/components/client";
 import { fmtDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Санаачилгад хариулах" };
+
 
 export default async function UnitInitiativePage({
   params,

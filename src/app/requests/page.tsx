@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth/session";
@@ -6,6 +7,8 @@ import { Empty, Notice, RequestRow, type RequestRowData } from "@/components/ui"
 import { IconPlus } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Миний санал, гомдол" };
+
 
 export default async function MyRequestsPage() {
   const user = await currentUser();

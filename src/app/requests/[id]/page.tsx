@@ -1,20 +1,24 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth/session";
-import { canConvert, canView, getRequest, requestCode } from "@/lib/domain/requests";
+import { actorNameFor, canConvert, canView, getRequest, requestCode } from "@/lib/domain/requests";
 import { REQUEST_KINDS, REQUEST_STATUS } from "@/lib/labels";
 import {
   Badge,
-  Deadline,
   Notice,
   RequestBadge,
   ResponseBlock,
   Timeline,
 } from "@/components/ui";
 import { CloseRequestForm, Countdown } from "@/components/client";
+import { MessageThread } from "@/components/thread";
 import { fmtDate } from "@/lib/format";
+import { getDeadlineParams } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Санал, гомдол" };
+
 
 export default async function RequestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: raw } = await params;
@@ -24,7 +28,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
   const user = await currentUser();
   if (!user) redirect("/auth/login");
 
-  const r = await getRequest(id);
+  const [r, deadlines] = await Promise.all([getRequest(id), getDeadlineParams()]);
   if (!r) notFound();
   if (!canView(r, user)) notFound();
 
@@ -98,24 +102,14 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           </Notice>
         )}
 
-        {r.messages.length > 0 && (
-          <section className="card p-4 sm:p-5 space-y-3">
-            <h3 className="sec-title">Харилцан яриа</h3>
-            {r.messages
-              .filter((m) => !m.internal || !isAuthor)
-              .map((m) => (
-                <div key={m.id} className="border-b border-line pb-3 last:border-0 last:pb-0">
-                  <div className="text-[13px] text-ink3 mb-1">
-                    {m.author?.name ?? "Систем"} · {fmtDate(m.createdAt.toISOString())}
-                    {m.internal && " · дотоод тэмдэглэл"}
-                  </div>
-                  <p className="text-[14px] text-ink2 leading-relaxed whitespace-pre-wrap">
-                    {m.body}
-                  </p>
-                </div>
-              ))}
-          </section>
-        )}
+        <MessageThread
+          requestId={r.id}
+          viewer={isAuthor ? "author" : "staff"}
+          messages={r.messages}
+          request={r}
+          unitName={r.unit?.name ?? null}
+          canPost={!["CLOSED", "CONVERTED"].includes(r.status)}
+        />
       </div>
 
       <aside className="space-y-3 lg:sticky lg:top-4">
@@ -129,17 +123,14 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
             )}
           </p>
           <p className="hint mt-2">
-            {kind.label}-д хуулиар {r.kind === "COMPLAINT" ? 30 : 90} хоног.
-            {r.extended && " Нэг удаа сунгасан."}
+            {r.kind === "COMPLAINT"
+              ? `Гомдлыг хуулиар ${deadlines.complaintDays} хоногт шийдвэрлэнэ.`
+              : `Саналыг хуулиар ${deadlines.suggestionDays} хоногт шийдвэрлэнэ.`}
+            {r.extended && " Хугацааг нэг удаа сунгасан."}
           </p>
           <p className="hint mt-1">
-            Хугацаа ХҮСЭЛТ ИЛГЭЭСЭН өдрөөс тоологдоно. Нэгж солигдсон ч дахин эхлэхгүй.
+            Хугацаа илгээсэн өдрөөс тоологдох ба хариуцах нэгж солигдсон ч дахин эхлэхгүй.
           </p>
-          {open && (
-            <div className="mt-2">
-              <Deadline at={r.dueAt} />
-            </div>
-          )}
         </div>
 
         <div className="card p-4">
@@ -152,7 +143,10 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           <Timeline
             items={r.statusHistory.map((h) => ({
               toStatus: h.toStatus,
-              actorLabel: h.actor?.name ?? h.actorLabel,
+              actorLabel:
+                isAuthor && h.actorId === user.id
+                  ? "Та"
+                  : actorNameFor(r, h.actorId, h.actor?.name, h.actorLabel),
               reason: h.reason,
               createdAt: h.createdAt,
               label: REQUEST_STATUS[h.toStatus as keyof typeof REQUEST_STATUS]?.label ?? h.toStatus,

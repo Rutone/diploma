@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { can, currentUser } from "@/lib/auth/session";
@@ -18,6 +19,8 @@ import { removeBreak, toggleCategory, updateCategoryUnit } from "./actions";
 import { fmtDateTime, fmtNum } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Админ самбар" };
+
 
 /**
  * Админ самбар — NFR-13.

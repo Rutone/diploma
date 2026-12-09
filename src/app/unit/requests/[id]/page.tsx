@@ -1,15 +1,19 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { can, currentUser } from "@/lib/auth/session";
-import { getRequest, requestCode } from "@/lib/domain/requests";
+import { actorNameFor, getRequest, requestCode } from "@/lib/domain/requests";
 import { getDeadlineParams, getModerationParams } from "@/lib/settings";
 import { REQUEST_KINDS, REQUEST_STATUS } from "@/lib/labels";
 import { Badge, Notice, RequestBadge, ResponseBlock, Timeline } from "@/components/ui";
 import { AnswerForm, Countdown, ExtendForm, ReturnForm } from "@/components/client";
 import { unitOpen } from "@/app/actions";
+import { MessageThread } from "@/components/thread";
 import { fmtDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Хүсэлт шийдвэрлэх" };
+
 
 export default async function UnitRequestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: raw } = await params;
@@ -80,6 +84,15 @@ export default async function UnitRequestPage({ params }: { params: Promise<{ id
           <ResponseBlock key={resp.id} r={{ ...resp, responder: null }} />
         ))}
 
+        <MessageThread
+          requestId={r.id}
+          viewer="staff"
+          messages={r.messages}
+          request={r}
+          unitName={r.unit?.name ?? null}
+          canPost={!["CLOSED", "CONVERTED"].includes(r.status)}
+        />
+
         {canAnswer && (
           <>
             <AnswerForm id={r.id} target="request" minChars={moderation.responseMinChars} />
@@ -98,7 +111,9 @@ export default async function UnitRequestPage({ params }: { params: Promise<{ id
             {open ? <Countdown iso={r.dueAt.toISOString()} /> : fmtDate(r.dueAt.toISOString())}
           </p>
           <p className="hint mt-2">
-            {kind.label}-д хуулиар {r.kind === "COMPLAINT" ? deadlines.complaintDays : deadlines.suggestionDays} хоног.
+            {r.kind === "COMPLAINT"
+              ? `Гомдлыг хуулиар ${deadlines.complaintDays} хоногт шийдвэрлэнэ.`
+              : `Саналыг хуулиар ${deadlines.suggestionDays} хоногт шийдвэрлэнэ.`}
             {r.extended && " Нэг удаа сунгасан — дахин сунгахгүй."}
           </p>
           <p className="hint mt-1">
@@ -124,7 +139,7 @@ export default async function UnitRequestPage({ params }: { params: Promise<{ id
           <Timeline
             items={r.statusHistory.map((h) => ({
               toStatus: h.toStatus,
-              actorLabel: h.actor?.name ?? h.actorLabel,
+              actorLabel: actorNameFor(r, h.actorId, h.actor?.name, h.actorLabel),
               reason: h.reason,
               createdAt: h.createdAt,
               label: REQUEST_STATUS[h.toStatus as keyof typeof REQUEST_STATUS]?.label ?? h.toStatus,

@@ -196,14 +196,15 @@ export const RESPONSE_OUTCOMES: Record<
   },
 };
 
-export const NOTIFICATION_KINDS: Record<NotificationKind, { tone: Tone }> = {
-  STATUS_CHANGED: { tone: "violet" },
-  RESPONSE_POSTED: { tone: "green" },
-  THRESHOLD_MET: { tone: "green" },
-  DUE_SOON: { tone: "amber" },
-  OVERDUE: { tone: "red" },
-  MODERATION_NEEDED: { tone: "violet" },
-  REQUEST_ROUTED: { tone: "blue" },
+export const NOTIFICATION_KINDS: Record<NotificationKind, { label: string; tone: Tone }> = {
+  STATUS_CHANGED: { label: "Төлөв", tone: "violet" },
+  RESPONSE_POSTED: { label: "Албан хариу", tone: "green" },
+  THRESHOLD_MET: { label: "Босго давсан", tone: "green" },
+  DUE_SOON: { label: "Сануулга", tone: "amber" },
+  OVERDUE: { label: "Хугацаа хэтэрсэн", tone: "red" },
+  MODERATION_NEEDED: { label: "Хяналт", tone: "violet" },
+  REQUEST_ROUTED: { label: "Чиглүүлсэн", tone: "blue" },
+  MESSAGE: { label: "Мессеж", tone: "blue" },
 };
 
 /** Модератор татгалзахдаа заавал сонгох шалтгаан — урьдчилан нийтлэгдсэн. */

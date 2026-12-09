@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import {
   STUDENT_WEB_LOGIN_URL,
@@ -9,6 +10,8 @@ import { Notice } from "@/components/ui";
 import { IconArrowRight, IconChevronDown, IconUser } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Нэвтрэх" };
+
 
 /**
  * Нэвтрэх хуудас.

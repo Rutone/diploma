@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma, type Audience, type Scope } from "@/lib/prisma";
@@ -9,6 +10,8 @@ import { Notice } from "@/components/ui";
 import { NewInitiativeForm } from "./NewForm";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Санаачилга дэвшүүлэх" };
+
 
 export default async function NewInitiativePage({
   searchParams,

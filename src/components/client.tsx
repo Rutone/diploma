@@ -9,6 +9,7 @@ import {
   moderateApprove,
   moderateReject,
   moderateRoute,
+  postRequestMessage,
   reportComment,
   submitRequest,
   supportInitiative,
@@ -168,8 +169,12 @@ export function SupportButton({
 
 export function RequestForm({
   categories,
+  complaintDays,
+  suggestionDays,
 }: {
   categories: { id: string; name: string; hint: string; unitName: string | null }[];
+  complaintDays: number;
+  suggestionDays: number;
 }) {
   const [state, action] = useActionState<ActionResult | null, FormData>(submitRequest, null);
   const [kind, setKind] = useState<"SUGGESTION" | "COMPLAINT">("SUGGESTION");
@@ -178,7 +183,7 @@ export function RequestForm({
   const [body, setBody] = useState("");
 
   const chosen = categories.find((c) => c.id === categoryId);
-  const days = kind === "COMPLAINT" ? 30 : 90;
+  const days = kind === "COMPLAINT" ? complaintDays : suggestionDays;
 
   return (
     <form action={action} className="space-y-5">
@@ -208,7 +213,7 @@ export function RequestForm({
           ))}
         </div>
         <p className="hint mt-2">
-          Хуулиар {kind === "COMPLAINT" ? "гомдлыг 30" : "саналыг 90"} хоногийн дотор
+          Хуулиар {kind === "COMPLAINT" ? "гомдлыг" : "саналыг"} {days} хоногийн дотор
           шийдвэрлэнэ.
         </p>
       </div>
@@ -614,14 +619,16 @@ export function CloseRequestForm({ id }: { id: number }) {
 /* ═══ Сэтгэгдэл ══════════════════════════════════════════════════ */
 
 export function CommentForm({ initiativeId }: { initiativeId: number }) {
-  const [state, action] = useActionState<ActionResult | null, FormData>(addComment, null);
+  const [state, setState] = useState<ActionResult | null>(null);
   const [body, setBody] = useState("");
 
   return (
     <form
       action={async (fd) => {
-        await action(fd);
-        setBody("");
+        const r = await addComment(null, fd);
+        setState(r);
+        // Алдаа гарвал бичсэн текстийг үлдээнэ — дахин бичүүлэхгүй.
+        if (r.ok) setBody("");
       }}
       className="space-y-2"
     >
@@ -637,6 +644,74 @@ export function CommentForm({ initiativeId }: { initiativeId: number }) {
       />
       <div className="flex items-center justify-between">
         <Submit className="btn btn-primary btn-sm">Нийтлэх</Submit>
+        <Counter value={body} max={2000} />
+      </div>
+      <Msg r={state} />
+    </form>
+  );
+}
+
+/* ═══ Хаалттай хүсэлтийн харилцан яриа (А/106-ийн 7.3.2) ═════════ */
+
+export function MessageForm({
+  requestId,
+  allowInternal,
+}: {
+  requestId: number;
+  allowInternal: boolean;
+}) {
+  const [state, setState] = useState<ActionResult | null>(null);
+  const [body, setBody] = useState("");
+  const [internal, setInternal] = useState(false);
+
+  return (
+    <form
+      action={async (fd) => {
+        const r = await postRequestMessage(null, fd);
+        setState(r);
+        if (r.ok) {
+          setBody("");
+          setInternal(false);
+        }
+      }}
+      className="space-y-2"
+    >
+      <input type="hidden" name="id" value={requestId} />
+      <label className="sr-only" htmlFor={`msg-${requestId}`}>
+        Мессеж
+      </label>
+      <textarea
+        id={`msg-${requestId}`}
+        name="body"
+        className="textarea"
+        rows={3}
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        maxLength={2000}
+        required
+        placeholder={
+          allowInternal
+            ? "Илгээгчээс тодруулах зүйлээ бичнэ үү."
+            : "Нэгжийн асуултад хариулах, эсвэл нэмэлт мэдээлэл өгөх."
+        }
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Submit className="btn btn-primary btn-sm" pendingText="Илгээж байна…">
+            {internal ? "Тэмдэглэл хадгалах" : "Илгээх"}
+          </Submit>
+          {allowInternal && (
+            <label className="inline-flex items-center gap-2 text-[13.5px] text-ink2">
+              <input
+                type="checkbox"
+                name="internal"
+                checked={internal}
+                onChange={(e) => setInternal(e.target.checked)}
+              />
+              Дотоод тэмдэглэл (илгээгчид харагдахгүй)
+            </label>
+          )}
+        </div>
         <Counter value={body} max={2000} />
       </div>
       <Msg r={state} />

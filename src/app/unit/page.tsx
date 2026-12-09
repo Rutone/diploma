@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -18,6 +19,8 @@ import {
 } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Нэгжийн самбар" };
+
 
 export default async function UnitDeskPage() {
   const user = await currentUser();

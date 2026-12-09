@@ -1,21 +1,28 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { currentUser } from "@/lib/auth/session";
 import { Notice } from "@/components/ui";
 import { RequestForm } from "@/components/client";
+import { getDeadlineParams } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Санал, гомдол илгээх" };
+
 
 export default async function NewRequestPage() {
   const user = await currentUser();
   if (!user) redirect("/auth/login");
 
-  const categories = await prisma.category.findMany({
-    where: { active: true },
-    include: { unit: true },
-    orderBy: { sortOrder: "asc" },
-  });
+  const [categories, deadlines] = await Promise.all([
+    prisma.category.findMany({
+      where: { active: true },
+      include: { unit: true },
+      orderBy: { sortOrder: "asc" },
+    }),
+    getDeadlineParams(),
+  ]);
 
   return (
     <div className="mx-auto max-w-[760px] space-y-4">
@@ -33,6 +40,8 @@ export default async function NewRequestPage() {
             hint: c.hint,
             unitName: c.unit?.name ?? null,
           }))}
+          complaintDays={deadlines.complaintDays}
+          suggestionDays={deadlines.suggestionDays}
         />
       </div>
 

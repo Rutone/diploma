@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { getBreaks, getDeadlineParams, getModerationParams, getThresholdParams } from "@/lib/settings";
 import { computeThreshold, TARGET_SUCCESS_RATE } from "@/lib/rules/threshold";
@@ -6,6 +7,8 @@ import { Notice } from "@/components/ui";
 import { fmtNum } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Журам, бодлого" };
+
 
 function Section({
   id,
