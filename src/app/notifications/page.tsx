@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth/session";
 import { listNotifications, unreadCount } from "@/lib/domain/notifications";
 import { NOTIFICATION_KINDS } from "@/lib/labels";
+import Link from "next/link";
 import { Badge, Empty } from "@/components/ui";
 import { readAllNotifications } from "@/app/actions";
 import { relative } from "@/lib/format";
@@ -10,14 +11,26 @@ import { relative } from "@/lib/format";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Мэдэгдэл" };
 
-export default async function NotificationsPage() {
+export default async function NotificationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string; filter?: string }>;
+}) {
   const user = await currentUser();
   if (!user) redirect("/auth/login");
 
-  const [items, unread] = await Promise.all([
-    listNotifications(user.id),
+  const sp = await searchParams;
+  const unreadOnly = sp.filter === "unread";
+  const page = Math.max(1, Math.floor(Number(sp.page) || 1));
+
+  const [{ items, pages, total }, unread] = await Promise.all([
+    listNotifications(user.id, { page, unreadOnly }),
     unreadCount(user.id),
   ]);
+  const href = (p: number, f = unreadOnly) => {
+    const q = new URLSearchParams({ ...(f ? { filter: "unread" } : {}), ...(p > 1 ? { page: String(p) } : {}) });
+    return q.size ? `/notifications?${q}` : "/notifications";
+  };
 
   return (
     <div className="mx-auto max-w-[760px] space-y-4">
@@ -37,8 +50,17 @@ export default async function NotificationsPage() {
         )}
       </div>
 
+      <nav className="seg" aria-label="Шүүлтүүр">
+        <Link href={href(1, false)} className="seg-item" data-active={!unreadOnly} aria-current={!unreadOnly ? "page" : undefined}>
+          Бүгд
+        </Link>
+        <Link href={href(1, true)} className="seg-item" data-active={unreadOnly} aria-current={unreadOnly ? "page" : undefined}>
+          Уншаагүй{unread > 0 ? ` (${unread})` : ""}
+        </Link>
+      </nav>
+
       {items.length === 0 ? (
-        <Empty text="Мэдэгдэл байхгүй байна." />
+        <Empty text={unreadOnly ? "Уншаагүй мэдэгдэл алга." : "Мэдэгдэл байхгүй байна."} />
       ) : (
         <div className="space-y-2">
           {items.map((n) => (
@@ -68,6 +90,24 @@ export default async function NotificationsPage() {
             </div>
           ))}
         </div>
+      )}
+
+      {pages > 1 && (
+        <nav className="flex items-center justify-between gap-3 text-[13.5px]" aria-label="Хуудаслалт">
+          {page > 1 ? (
+            <Link href={href(page - 1)} className="btn btn-ghost btn-sm">← Шинэ</Link>
+          ) : (
+            <span />
+          )}
+          <span className="text-ink3">
+            {page} / {pages} хуудас · нийт {total}
+          </span>
+          {page < pages ? (
+            <Link href={href(page + 1)} className="btn btn-ghost btn-sm">Хуучин →</Link>
+          ) : (
+            <span />
+          )}
+        </nav>
       )}
     </div>
   );

@@ -1586,3 +1586,22 @@ main table th {
   main { padding: 0 !important; }
   a { color: inherit !important; text-decoration: none !important; }
 }
+
+/* ═══ Хүртээмж ════════════════════════════════════════════════════ */
+@layer components {
+  .skip-link {
+    position: absolute;
+    left: 12px;
+    top: -60px;
+    z-index: 100;
+    padding: 10px 16px;
+    border-radius: 8px;
+    background: var(--brand-btn);
+    color: #fff;
+    font-weight: 600;
+    font-size: 14px;
+    transition: top 0.15s;
+  }
+  .skip-link:focus { top: 12px; outline: 2px solid #fff; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .skip-link { transition: none; } }
+}

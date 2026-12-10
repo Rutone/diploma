@@ -14,6 +14,21 @@ export type ActionResult = { ok: boolean; error?: string; info?: string };
 
 const err = (error: string): ActionResult => ({ ok: false, error });
 
+/** Маягтын утгыг зөвшөөрөгдсөн жагсаалтаас шалгана — буруу утга 500 биш, ойлгомжтой алдаа өгнө. */
+function oneOf<T extends string>(v: FormDataEntryValue | null, allowed: readonly T[], fallback: T): T | null {
+  const s = String(v ?? fallback);
+  return (allowed as readonly string[]).includes(s) ? (s as T) : null;
+}
+
+/** Нэвтэрсэн, хувийн мэдээллийн зөвшөөрөл өгсөн хэрэглэгч (FR-02). */
+async function participant() {
+  const user = await currentUser();
+  if (!user) return { user: null, error: err("Нэвтэрсэн байх шаардлагатай.") } as const;
+  if (!user.consentAt)
+    return { user: null, error: err("Эхлээд хувийн мэдээлэл боловсруулах зөвшөөрлөө өгнө үү.") } as const;
+  return { user, error: null } as const;
+}
+
 /* ═══ Нэвтрэлт ═══════════════════════════════════════════════════ */
 
 export async function logout() {
@@ -32,11 +47,12 @@ export async function giveConsent(): Promise<ActionResult> {
 /* ═══ Санаачилга ═════════════════════════════════════════════════ */
 
 export async function createInitiative(_prev: unknown, fd: FormData): Promise<ActionResult> {
-  const user = await currentUser();
-  if (!user) return err("Нэвтэрсэн байх шаардлагатай.");
+  const { user, error } = await participant();
+  if (!user) return error;
 
-  const scope = String(fd.get("scope") ?? "UNIVERSITY") as Scope;
-  const audience = String(fd.get("audience") ?? "ALL") as Audience;
+  const scope = oneOf<Scope>(fd.get("scope"), ["UNIVERSITY", "SCHOOL", "CLASS"], "UNIVERSITY");
+  const audience = oneOf<Audience>(fd.get("audience"), ["ALL", "STUDENT", "TEACHER", "STAFF", "EMPLOYEE"], "ALL");
+  if (!scope || !audience) return err("Хамрах хүрээ буруу байна.");
   const fromRequestId = Number(fd.get("from") ?? 0) || null;
 
   const res = await Initiatives.createInitiative({
@@ -58,8 +74,8 @@ export async function createInitiative(_prev: unknown, fd: FormData): Promise<Ac
 }
 
 export async function supportInitiative(_prev: unknown, fd: FormData): Promise<ActionResult> {
-  const user = await currentUser();
-  if (!user) return err("Дэмжихийн тулд нэвтэрнэ үү.");
+  const { user, error } = await participant();
+  if (!user) return error;
 
   const id = Number(fd.get("id"));
   const res = await Initiatives.support(id, {
@@ -130,8 +146,9 @@ export async function moderateAdjustScope(_prev: unknown, fd: FormData): Promise
   if (!can(user, "MODERATOR")) return err("Эрх хүрэхгүй байна.");
 
   const id = Number(fd.get("id"));
-  const scope = String(fd.get("scope") ?? "UNIVERSITY") as Scope;
-  const audience = String(fd.get("audience") ?? "ALL") as Audience;
+  const scope = oneOf<Scope>(fd.get("scope"), ["UNIVERSITY", "SCHOOL", "CLASS"], "UNIVERSITY");
+  const audience = oneOf<Audience>(fd.get("audience"), ["ALL", "STUDENT", "TEACHER", "STAFF", "EMPLOYEE"], "ALL");
+  if (!scope || !audience) return err("Хамрах хүрээ буруу байна.");
   const schoolId = String(fd.get("schoolId") ?? "") || null;
   const classYear = Number(fd.get("classYear") ?? 0) || null;
   const reason = String(fd.get("reason") ?? "");
@@ -182,14 +199,17 @@ export async function moderateRoute(_prev: unknown, fd: FormData): Promise<Actio
 /* ═══ Санал, гомдол — илгээгч ════════════════════════════════════ */
 
 export async function submitRequest(_prev: unknown, fd: FormData): Promise<ActionResult> {
-  const user = await currentUser();
-  if (!user) return err("Нэвтэрсэн байх шаардлагатай.");
+  const { user, error } = await participant();
+  if (!user) return error;
+
+  const kind = oneOf(fd.get("kind"), ["SUGGESTION", "COMPLAINT"] as const, "SUGGESTION");
+  if (!kind) return err("Хүсэлтийн төрөл буруу байна.");
 
   const { dailyRequestLimit } = await getModerationParams();
   const res = await Requests.submitRequest(
     {
       authorId: user.id,
-      kind: String(fd.get("kind") ?? "SUGGESTION") as "SUGGESTION" | "COMPLAINT",
+      kind,
       categoryId: String(fd.get("categoryId") ?? ""),
       title: String(fd.get("title") ?? ""),
       body: String(fd.get("body") ?? ""),
@@ -218,8 +238,8 @@ export async function closeRequest(_prev: unknown, fd: FormData): Promise<Action
 
 /** Харилцан ярианд мессеж бичих — илгээгч, нэгж, модератор аль аль нь. */
 export async function postRequestMessage(_prev: unknown, fd: FormData): Promise<ActionResult> {
-  const user = await currentUser();
-  if (!user) return err("Нэвтэрсэн байх шаардлагатай.");
+  const { user, error } = await participant();
+  if (!user) return error;
 
   const id = Number(fd.get("id"));
   const res = await Requests.postMessage(id, user, {
@@ -334,12 +354,18 @@ export async function unitAnswerInitiative(_prev: unknown, fd: FormData): Promis
 /* ═══ Сэтгэгдэл ══════════════════════════════════════════════════ */
 
 export async function addComment(_prev: unknown, fd: FormData): Promise<ActionResult> {
-  const user = await currentUser();
-  if (!user) return err("Сэтгэгдэл бичихийн тулд нэвтэрнэ үү.");
+  const { user, error } = await participant();
+  if (!user) return error;
 
   const id = Number(fd.get("id"));
+  if (!Number.isInteger(id) || id <= 0) return err("Санаачилга олдсонгүй.");
   const body = String(fd.get("body") ?? "").trim();
   if (body.length < 5) return err("Сэтгэгдэл хэт богино байна.");
+  // Спамаас сэргийлнэ: 10 минутад 10-аас олон сэтгэгдэл бичихгүй.
+  const recent = await prisma.comment.count({
+    where: { authorId: user.id, createdAt: { gte: new Date(Date.now() - 10 * 60_000) } },
+  });
+  if (recent >= 10) return err("Та хэт олон сэтгэгдэл бичлээ. Хэдэн минутын дараа дахин оролдоно уу.");
   if (body.length > 2000) return err("Сэтгэгдэл 2000 тэмдэгтээс урт байж болохгүй.");
 
   const init = await prisma.initiative.findUnique({ where: { id }, select: { status: true } });

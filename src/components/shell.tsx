@@ -174,6 +174,10 @@ export default function Shell({
   return (
     <div className="shell">
       {/* ── Толгой: лого + системийн нэр ── */}
+      {/* Гарын товчлуураар ашиглагчид цэсийг алгасаж шууд агуулга руу очно (WCAG 2.4.1). */}
+      <a href="#main" className="skip-link">
+        Агуулга руу шилжих
+      </a>
       <header className="site-head">
         <div className="site-wrap site-head-row">
           <Link href="/" className="head-logo" aria-label="ШУТИС — нүүр хуудас руу очих" title="Нүүр хуудас">
@@ -303,7 +307,7 @@ export default function Shell({
       </nav>
 
       {/* ── Үндсэн хэсэг ── */}
-      <main className="flex-1 px-4 sm:px-8 py-6 sm:py-7">
+      <main id="main" tabIndex={-1} className="flex-1 px-4 sm:px-8 py-6 sm:py-7 outline-none">
         <div className="mx-auto max-w-[1180px]">
           {/* Хуудасны гарчиг + огноо */}
           <div className="page-head">

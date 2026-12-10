@@ -6,10 +6,12 @@ import { prisma } from "@/lib/prisma";
 import { currentUser, userMeta } from "@/lib/auth/session";
 import { shortName, fmtLongDate } from "@/lib/format";
 import Shell, { type ShellUser } from "@/components/shell";
+import { ConsentGate } from "@/components/consent";
 import { MEMBER_TYPES, ROLES } from "@/lib/labels";
 import { unreadCount } from "@/lib/domain/notifications";
 import { ACTIONABLE_STATUSES as REQUEST_ACTIONABLE } from "@/lib/domain/requests";
 import { runMaintenance } from "@/lib/domain/maintenance";
+import { appUrl } from "@/lib/email";
 
 /**
  * Фонт — ШУТИС-ийн оюутны портал (student.must.edu.mn) Inter ашигладаг.
@@ -30,6 +32,13 @@ export const metadata: Metadata = {
     template: "%s · Санал, санаачилга — ШУТИС",
   },
   applicationName: "Санал, санаачилгын цахим платформ",
+  metadataBase: new URL(appUrl()),
+  openGraph: {
+    type: "website",
+    locale: "mn_MN",
+    siteName: "Санал, санаачилгын цахим платформ — ШУТИС",
+    images: [{ url: "/logo-must.webp", alt: "ШУТИС" }],
+  },
   description:
     "ШУТИС-ийн оюутан, багш, ажилтны санал, гомдлыг хариуцах нэгжид шууд хүргэж, нийтийн санаачилгад дэмжлэг цуглуулах веб систем.",
 };
@@ -96,7 +105,7 @@ export default async function RootLayout({
       </head>
       <body>
         <Shell user={user} today={fmtLongDate()}>
-          {children}
+          <ConsentGate needed={Boolean(u && !u.consentAt)}>{children}</ConsentGate>
         </Shell>
       </body>
     </html>

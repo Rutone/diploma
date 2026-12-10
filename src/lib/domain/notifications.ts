@@ -90,12 +90,21 @@ export async function unreadCount(userId: string): Promise<number> {
   return prisma.notification.count({ where: { userId, readAt: null } });
 }
 
-export async function listNotifications(userId: string, take = 50) {
-  return prisma.notification.findMany({
-    where: { userId },
-    orderBy: { createdAt: "desc" },
-    take,
-  });
+export async function listNotifications(
+  userId: string,
+  { take = 30, page = 1, unreadOnly = false }: { take?: number; page?: number; unreadOnly?: boolean } = {}
+) {
+  const where = { userId, ...(unreadOnly ? { readAt: null } : {}) };
+  const [items, total] = await Promise.all([
+    prisma.notification.findMany({
+      where,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take,
+      skip: (Math.max(1, page) - 1) * take,
+    }),
+    prisma.notification.count({ where }),
+  ]);
+  return { items, total, pages: Math.max(1, Math.ceil(total / take)) };
 }
 
 export async function markAllRead(userId: string) {
