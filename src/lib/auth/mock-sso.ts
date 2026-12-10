@@ -1,4 +1,5 @@
 import { prisma } from "../prisma";
+import { oidcConfigured, oidcProvider } from "./oidc";
 import {
   signPayload,
   verifyPayload,
@@ -37,7 +38,7 @@ export const mockSso: SsoProvider = {
   id: "must-sso-mock",
   displayName: "ШУТИС нэгдсэн нэвтрэлт",
 
-  authorizationUrl(state, redirectUri) {
+  async authorizationUrl(state, redirectUri) {
     const p = new URLSearchParams({ state, redirect_uri: redirectUri });
     return `/auth/sso?${p.toString()}`;
   },
@@ -77,7 +78,12 @@ export const mockSso: SsoProvider = {
 };
 
 export function currentProvider(): SsoProvider {
-  // Жинхэнэ OIDC нийлүүлэгчийг энд сонгоно (жишээ нь MUST_OIDC_ISSUER
-  // тохируулагдсан үед). Одоогоор зөвхөн хуурамч нийлүүлэгч бий.
-  return mockSso;
+  // OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET тохируулагдвал жинхэнэ
+  // ШУТИС SSO; үгүй бол туршилтын нийлүүлэгч (src/lib/auth/oidc.ts).
+  return oidcConfigured() ? oidcProvider : mockSso;
+}
+
+/** Туршилтын горим: дурын кодоор (админ ч гэсэн) нэвтэрч болно. */
+export function isDemoAuth(): boolean {
+  return !oidcConfigured();
 }

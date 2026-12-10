@@ -7,6 +7,7 @@ import {
   TEST_ROLE_ORDER,
 } from "@/lib/auth/test-accounts";
 import { Notice } from "@/components/ui";
+import { isDemoAuth } from "@/lib/auth/mock-sso";
 import { IconArrowRight, IconChevronDown, IconUser } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,32 @@ export default async function LoginPage({
   searchParams: Promise<{ state?: string; redirect_uri?: string; error?: string }>;
 }) {
   const sp = await searchParams;
+
+  // Жинхэнэ SSO горимд туршилтын бүртгэлүүд харагдахгүй — энэ хуудас
+  // зөвхөн нэвтрэлт амжилтгүй болсон үед алдааг харуулна.
+  if (!isDemoAuth()) {
+    return (
+      <div className="mx-auto max-w-[520px] space-y-4">
+        {sp.error && (
+          <Notice tone="red" title="Нэвтэрч чадсангүй">
+            {sp.error}
+          </Notice>
+        )}
+        <section className="card p-5 text-center space-y-3">
+          <h2 className="text-[18px] font-semibold">ШУТИС-ийн нэгдсэн нэвтрэлт</h2>
+          <p className="text-[14px] text-ink2">
+            Оюутны код, багш ажилтны дугаар болон нууц үгээ ШУТИС-ийн нэвтрэлтийн хуудсанд оруулна.
+            Нууц үг энэ системд дамжихгүй.
+          </p>
+          {/* Энгийн <a>: /auth/login нь state cookie тавьдаг route handler. */}
+          <a href="/auth/login" className="btn btn-primary">
+            Нэвтрэх
+          </a>
+        </section>
+      </div>
+    );
+  }
+
   const state = sp.state ?? "";
   const redirectUri = sp.redirect_uri ?? "/auth/callback";
 

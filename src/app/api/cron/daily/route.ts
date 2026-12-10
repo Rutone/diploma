@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { runDailyCheck } from "@/lib/domain/timer";
+import { flushEmails } from "@/lib/email";
 
 /**
  * Өдөр тутмын хугацаа шалгах цэг — FR-27, тайлангийн Зураг 3.6.
@@ -16,6 +17,9 @@ import { runDailyCheck } from "@/lib/domain/timer";
  *
  * CRON_SECRET тохируулагдсан үед Authorization толгойг заавал шалгана.
  * Тохируулаагүй бол зөвхөн хөгжүүлэлтийн горимд ажиллана.
+ *
+ * Энэ цэг ажиллахгүй байсан ч цаг хэмжигч зогсохгүй: хуудас үзэх бүрт
+ * `after()`-аар цагт нэг удаа автоматаар ажилладаг (domain/maintenance.ts).
  */
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
@@ -32,6 +36,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const report = await runDailyCheck();
-  return NextResponse.json(report);
+  const report = await runDailyCheck("cron");
+  const emailed = await flushEmails();
+  return NextResponse.json({ ...report, emailed });
 }

@@ -21,7 +21,13 @@ export async function GET(req: NextRequest) {
   await setSsoState(state);
 
   const redirectUri = new URL("/auth/callback", req.nextUrl.origin).toString();
-  const url = currentProvider().authorizationUrl(state, redirectUri);
-
-  return NextResponse.redirect(new URL(url, req.nextUrl.origin));
+  try {
+    const url = await currentProvider().authorizationUrl(state, redirectUri);
+    return NextResponse.redirect(new URL(url, req.nextUrl.origin));
+  } catch (e) {
+    console.error("[auth] SSO руу шилжүүлж чадсангүй:", e instanceof Error ? e.message : e);
+    return NextResponse.redirect(
+      new URL(`/auth/sso?error=${encodeURIComponent("Нэвтрэлтийн сервертэй холбогдож чадсангүй. Түр хүлээгээд дахин оролдоно уу.")}`, req.nextUrl.origin)
+    );
+  }
 }

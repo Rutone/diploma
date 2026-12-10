@@ -21,7 +21,8 @@ export async function GET(req: NextRequest) {
   if (!state || !expected || state !== expected)
     return fail("Нэвтрэлтийн хүсэлт хүчингүй болсон байна. Дахин оролдоно уу.");
 
-  const claims = await currentProvider().exchange(code);
+  const redirectUri = new URL("/auth/callback", req.nextUrl.origin).toString();
+  const claims = await currentProvider().exchange(code, { state, redirectUri });
   if (!claims) return fail("Баталгаажуулалт амжилтгүй боллоо. Дахин оролдоно уу.");
 
   const userId = await upsertFromSso(claims);

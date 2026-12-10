@@ -278,7 +278,7 @@ export async function runTimerNow(): Promise<ActionResult> {
   const admin = await requireAdmin();
   if (!admin) return err("Эрх хүрэхгүй байна.");
 
-  const r = await runDailyCheck();
+  const r = await runDailyCheck("admin");
   revalidatePath("/", "layout");
 
   return {

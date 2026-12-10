@@ -34,15 +34,26 @@ export interface SsoProvider {
   readonly id: string;
   readonly displayName: string;
   /** Хэрэглэгчийг энэ хаяг руу шилжүүлнэ. */
-  authorizationUrl(state: string, redirectUri: string): string;
+  authorizationUrl(state: string, redirectUri: string): Promise<string>;
   /** Буцаж ирсэн нэг удаагийн кодыг баталгаажсан мэдээлэл болгож солино. */
-  exchange(code: string): Promise<SsoClaims | null>;
+  exchange(code: string, ctx: { state: string; redirectUri: string }): Promise<SsoClaims | null>;
 }
 
 /* ═══ Гарын үсэгтэй токен — хуурамч нийлүүлэгчид ашиглана ════════ */
 
+/**
+ * Гарын үсгийн түлхүүр. SSO_MOCK_SECRET тохируулаагүй production орчинд
+ * олон нийтэд ил «dev» түлхүүр ашиглахгүй: оронд нь серверт л байдаг
+ * DATABASE_URL-аас гаргана (хэн ч таах боломжгүй, нэмэлт тохиргоо хэрэггүй).
+ */
+let derived: string | null = null;
 function secret(): string {
-  return process.env.SSO_MOCK_SECRET || process.env.RECEIPT_SECRET || "sanaachilga-dev-secret";
+  if (process.env.SSO_MOCK_SECRET) return process.env.SSO_MOCK_SECRET;
+  if (process.env.DATABASE_URL) {
+    derived ??= createHmac("sha256", "sanaachilga-sso").update(process.env.DATABASE_URL).digest("hex");
+    return derived;
+  }
+  return "sanaachilga-dev-secret";
 }
 
 export function signPayload(payload: string): string {

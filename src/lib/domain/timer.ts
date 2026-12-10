@@ -26,20 +26,25 @@ export type TimerReport = {
   initiativesOverdue: number;
   initiativesPaused: number;
   initiativesResumed: number;
+  sessionsRemoved: number;
+  notificationsRemoved: number;
 };
+
+/** Хэн ажиллуулсан: Vercel cron, админ гараар, эсвэл хуудас үзэхэд автомат. */
+export type TimerSource = "cron" | "admin" | "auto";
 
 /** Давхар ажиллахаас сэргийлэх энгийн түгжээ (нэг процессын хэмжээнд). */
 let running: Promise<TimerReport> | null = null;
 
-export function runDailyCheck(): Promise<TimerReport> {
+export function runDailyCheck(source: TimerSource = "cron"): Promise<TimerReport> {
   if (running) return running;
-  running = execute().finally(() => {
+  running = execute(source).finally(() => {
     running = null;
   });
   return running;
 }
 
-async function execute(): Promise<TimerReport> {
+async function execute(source: TimerSource): Promise<TimerReport> {
   const now = new Date();
   const todayCivil = today();
   const [breaks, deadlines] = await Promise.all([getBreaks(), getDeadlineParams()]);
@@ -53,6 +58,8 @@ async function execute(): Promise<TimerReport> {
     initiativesOverdue: 0,
     initiativesPaused: 0,
     initiativesResumed: 0,
+    sessionsRemoved: 0,
+    notificationsRemoved: 0,
   };
 
   /* ── 1. Хугацаа хэтэрсэн санал, гомдол ───────────────────────── */
@@ -66,8 +73,14 @@ async function execute(): Promise<TimerReport> {
   });
 
   for (const r of overdueRequests) {
-    await prisma.$transaction(async (tx) => {
-      await tx.request.update({ where: { id: r.id }, data: { status: "OVERDUE" } });
+    const changed = await prisma.$transaction(async (tx) => {
+      // Нөхцөлтэй шилжилт: зэрэг ажилласан өөр шалгалт аль хэдийн
+      // шилжүүлсэн бол (count = 0) мэдэгдлийг давхар илгээхгүй.
+      const { count } = await tx.request.updateMany({
+        where: { id: r.id, status: r.status },
+        data: { status: "OVERDUE" },
+      });
+      if (count === 0) return false;
       await tx.statusHistory.create({
         data: {
           requestId: r.id,
@@ -112,41 +125,47 @@ async function execute(): Promise<TimerReport> {
           tx
         );
       }
+      return true;
     });
-    report.requestsOverdue++;
+    if (changed) report.requestsOverdue++;
   }
 
   /* ── 2. 3 хоногийн сануулга ──────────────────────────────────── */
 
+  // Нэгжид очоогүй (модератор дээр хүлээгдэж буй) хүсэлтийн хугацаа ч
+  // дуусна — тэдгээрийн сануулгыг модераторуудад илгээнэ.
   const soonRequests = await prisma.request.findMany({
     where: {
-      status: { in: ["ROUTED", "IN_PROGRESS"] },
+      status: { in: ["SUBMITTED", "ROUTED", "AT_MODERATOR", "IN_PROGRESS"] },
       dueAt: { gte: now },
     },
     select: { id: true, title: true, dueAt: true, unitId: true },
   });
 
   for (const r of soonRequests) {
-    if (!r.unitId) continue;
     if (!isDueSoon(toCivilDate(r.dueAt), todayCivil, deadlines.reminderDaysBefore)) continue;
+    const href = r.unitId ? `/unit/requests/${r.id}` : `/moderation/requests/${r.id}`;
 
-    // Өнөөдөр аль хэдийн сануулсан бол давтахгүй.
+    // Сүүлийн 20 цагт сануулсан бол давтахгүй (цаг хэмжигч цагт нэг
+    // ажилладаг ч өдөрт нэг л сануулга очно).
     const already = await prisma.notification.findFirst({
       where: {
         kind: "DUE_SOON",
-        href: `/unit/requests/${r.id}`,
+        href,
         createdAt: { gte: new Date(now.getTime() - 20 * 3_600_000) },
       },
       select: { id: true },
     });
     if (already) continue;
 
-    await notifyUnit(r.unitId, {
-      kind: "DUE_SOON",
-      title: "Хариу өгөх хугацаа дуусахад ойрхон",
+    const input = {
+      kind: "DUE_SOON" as const,
+      title: r.unitId ? "Хариу өгөх хугацаа дуусахад ойрхон" : "Чиглүүлээгүй хүсэлтийн хугацаа дуусах гэж байна",
       body: `${r.title} — ${toCivilDate(r.dueAt)} хүртэл.`,
-      href: `/unit/requests/${r.id}`,
-    });
+      href,
+    };
+    if (r.unitId) await notifyUnit(r.unitId, input);
+    else await notifyRole("MODERATOR", input);
     report.requestsReminded++;
   }
 
@@ -160,11 +179,12 @@ async function execute(): Promise<TimerReport> {
   });
 
   for (const i of expired) {
-    await prisma.$transaction(async (tx) => {
-      await tx.initiative.update({
-        where: { id: i.id },
+    const changed = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.initiative.updateMany({
+        where: { id: i.id, status: i.status },
         data: { status: "EXPIRED", closedAt: now },
       });
+      if (count === 0) return false;
       await tx.statusHistory.create({
         data: {
           initiativeId: i.id,
@@ -188,8 +208,9 @@ async function execute(): Promise<TimerReport> {
         },
         tx
       );
+      return true;
     });
-    report.initiativesExpired++;
+    if (changed) report.initiativesExpired++;
   }
 
   /* ── 4. Хариу өгөх хугацаа хэтэрсэн санаачилга ───────────────── */
@@ -199,8 +220,12 @@ async function execute(): Promise<TimerReport> {
   });
 
   for (const i of overdueInitiatives) {
-    await prisma.$transaction(async (tx) => {
-      await tx.initiative.update({ where: { id: i.id }, data: { status: "OVERDUE" } });
+    const changed = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.initiative.updateMany({
+        where: { id: i.id, status: "THRESHOLD_MET" },
+        data: { status: "OVERDUE" },
+      });
+      if (count === 0) return false;
       await tx.statusHistory.create({
         data: {
           initiativeId: i.id,
@@ -227,8 +252,24 @@ async function execute(): Promise<TimerReport> {
         { kind: "OVERDUE", title: "Санаачилгын хариу хоцорлоо", body: i.title, href: `/initiatives/${i.id}` },
         tx
       );
+      // Гаргагч, дэмжигчид хариу хоцорсныг мэдэх ёстой — тэд л хүлээж байгаа.
+      const supporters = await tx.support.findMany({
+        where: { initiativeId: i.id },
+        select: { userId: true },
+      });
+      await notifyMany(
+        supporters.map((s) => s.userId).concat(i.authorId ? [i.authorId] : []),
+        {
+          kind: "OVERDUE",
+          title: "Санаачилгад хугацаандаа албан хариу ирээгүй",
+          body: `«${i.title}» — хариуцсан нэгж хариу өгөх хугацаандаа амжаагүй. Модератор, удирдлагад мэдэгдсэн.`,
+          href: `/initiatives/${i.id}`,
+        },
+        tx
+      );
+      return true;
     });
-    report.initiativesOverdue++;
+    if (changed) report.initiativesOverdue++;
   }
 
   /* ── 5. Амралтын «Түр зогссон» дэд төлөв ─────────────────────── */
@@ -247,14 +288,32 @@ async function execute(): Promise<TimerReport> {
     report.initiativesResumed = count;
   }
 
-  await prisma.auditLog.create({
-    data: {
-      actorLabel: "систем",
-      action: "DAILY_CHECK",
-      entity: "timer",
-      detail: JSON.stringify(report),
-    },
+  /* ── 6. Цэвэрлэгээ ───────────────────────────────────────────── */
+
+  // Хугацаа нь дууссан сесс — хадгалах шаардлагагүй хувийн мэдээлэл.
+  const sessions = await prisma.session.deleteMany({ where: { expiresAt: { lt: now } } });
+  report.sessionsRemoved = sessions.count;
+  // Уншсанаас хойш жил болсон мэдэгдэл.
+  const old = await prisma.notification.deleteMany({
+    where: { readAt: { lt: new Date(now.getTime() - 365 * 86_400_000) } },
   });
+  report.notificationsRemoved = old.count;
+
+  // Цагт нэг удаагийн автомат шалгалт юу ч өөрчлөөгүй бол аудитын
+  // бүртгэлийг дүүргэхгүй. Cron, админ гараар ажиллуулсныг үргэлж бичнэ.
+  const changedAnything =
+    report.requestsOverdue + report.requestsReminded + report.initiativesExpired +
+      report.initiativesOverdue + report.initiativesPaused + report.initiativesResumed > 0;
+  if (source !== "auto" || changedAnything) {
+    await prisma.auditLog.create({
+      data: {
+        actorLabel: "систем",
+        action: "DAILY_CHECK",
+        entity: "timer",
+        detail: JSON.stringify({ ...report, source }),
+      },
+    });
+  }
 
   return report;
 }

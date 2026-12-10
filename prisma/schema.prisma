@@ -454,6 +454,15 @@ model Notification {
 
 /// p, T_min, q болон хугацааны параметрүүд. key–value, jsonb.
 /// Админ самбараас код өөрчлөхгүйгээр тохируулна (FR-24, NFR-13).
+/// Давтан ажлын түгжээ — цаг хэмжигч, и-мэйл илгээгч олон instance-д
+/// зэрэг ажиллахаас сэргийлнэ (src/lib/domain/jobs.ts).
+model JobLock {
+  key   String   @id
+  ranAt DateTime @map("ran_at") @db.Timestamptz(6)
+
+  @@map("job_lock")
+}
+
 model Setting {
   key       String   @id
   value     Json

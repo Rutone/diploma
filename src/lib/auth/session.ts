@@ -93,9 +93,26 @@ export async function upsertFromSso(claims: SsoClaims): Promise<SessionUser["id"
     ? await prisma.school.findUnique({ where: { code: claims.schoolCode } })
     : null;
 
+  // Жинхэнэ SSO-д шилжихэд анхны админыг кодоор нь тогтооно
+  // (ADMIN_CODES="F.IT01,F.IT02"). Бусад эрхийг админ самбараас олгоно.
+  const bootstrapAdmin = (process.env.ADMIN_CODES ?? "")
+    .split(",")
+    .map((c) => c.trim().toUpperCase())
+    .filter(Boolean)
+    .includes(claims.code.toUpperCase());
+
+  // Өмнө нь өөр нийлүүлэгчээр (жишээ нь туршилтын SSO) ижил кодоор
+  // бүртгэгдсэн бол шинэ `sub`-ийг тэр бүртгэлд холбоно — код давхцаж
+  // нэвтрэлт унахаас сэргийлнэ, хуучин түүх нь хадгалагдана.
+  const bySub = await prisma.user.findUnique({ where: { ssoSub: claims.sub }, select: { id: true } });
+  if (!bySub) {
+    await prisma.user.updateMany({ where: { code: claims.code }, data: { ssoSub: claims.sub } });
+  }
+
   const user = await prisma.user.upsert({
     where: { ssoSub: claims.sub },
     create: {
+      ...(bootstrapAdmin ? { role: "ADMIN" as const } : {}),
       ssoSub: claims.sub,
       code: claims.code,
       name: claims.name,
@@ -107,6 +124,7 @@ export async function upsertFromSso(claims: SsoClaims): Promise<SessionUser["id"
       lastLoginAt: new Date(),
     },
     update: {
+      ...(bootstrapAdmin ? { role: "ADMIN" as const } : {}),
       name: claims.name,
       email: claims.email,
       memberType: claims.memberType,

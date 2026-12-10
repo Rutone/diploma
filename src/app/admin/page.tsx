@@ -17,6 +17,8 @@ import {
 } from "./AdminForms";
 import { removeBreak, toggleCategory, updateCategoryUnit } from "./actions";
 import { fmtDateTime, fmtNum } from "@/lib/format";
+import { lastRun } from "@/lib/domain/jobs";
+import { emailEnabled } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Админ самбар" };
@@ -63,7 +65,7 @@ export default async function AdminPage() {
     ]);
 
   const [initiativeCount, requestCount, supportCount, notificationCount] = counts;
-  const lastTimer = audit.find((a) => a.action === "DAILY_CHECK");
+  const [lastTimer, mailOn] = [await lastRun("timer"), emailEnabled()];
 
   return (
     <div className="space-y-5">
@@ -272,11 +274,16 @@ export default async function AdminPage() {
               хоногийн сануулга илгээх, цуглуулах хугацаа дууссан санаачилгыг хаах, амралтын
               «Түр зогссон» төлвийг тавих.
             </p>
-            {lastTimer && (
-              <p className="hint mt-1">
-                Сүүлд ажилласан: {fmtDateTime(lastTimer.createdAt.toISOString())}
-              </p>
-            )}
+            <p className="hint mt-1">
+              {lastTimer
+                ? `Сүүлд ажилласан: ${fmtDateTime(lastTimer.toISOString())}. `
+                : "Хараахан ажиллаагүй. "}
+              Хуудас үзэх үед цагт нэг удаа автоматаар ажиллана.
+            </p>
+            <p className="hint mt-1">
+              И-мэйл мэдэгдэл:{" "}
+              {mailOn ? "идэвхтэй" : "унтраалттай (RESEND_API_KEY, EMAIL_FROM тохируулаагүй, эсвэл туршилтын горим)"}.
+            </p>
           </div>
           <TimerButton />
         </div>

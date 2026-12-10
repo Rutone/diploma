@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { after } from "next/server";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { prisma } from "@/lib/prisma";
@@ -8,6 +9,7 @@ import Shell, { type ShellUser } from "@/components/shell";
 import { MEMBER_TYPES, ROLES } from "@/lib/labels";
 import { unreadCount } from "@/lib/domain/notifications";
 import { ACTIONABLE_STATUSES as REQUEST_ACTIONABLE } from "@/lib/domain/requests";
+import { runMaintenance } from "@/lib/domain/maintenance";
 
 /**
  * Фонт — ШУТИС-ийн оюутны портал (student.must.edu.mn) Inter ашигладаг.
@@ -46,6 +48,9 @@ if(t==='dark'||t==='light'){r.setAttribute('data-theme',t);}
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  // Хариу илгээгдсэний дараа: цаг хэмжигч (цагт нэг), и-мэйл (минутад нэг).
+  after(runMaintenance);
+
   const u = await currentUser();
 
   let desk: number | null = null;
