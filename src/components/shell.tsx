@@ -37,6 +37,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/admin/, "Админ самбар"],
   [/^\/notifications/, "Мэдэгдэл"],
   [/^\/stats/, "Нээлттэй статистик"],
+  [/^\/results/, "Үр дүн"],
   [/^\/policy/, "Журам, бодлого"],
   [/^\/auth/, "Нэвтрэх"],
 ];
@@ -137,6 +138,8 @@ export default function Shell({
 
   const entries: NavEntry[] = [
     { kind: "link", key: "home", label: "Нүүр", leaf: { href: "/", label: "Нүүр" } },
+    // Дэмжсэн санаачилга юу болсныг хэн ч (нэвтрээгүй ч) харна — итгэлийн үндэс.
+    { kind: "link", key: "results", label: "Үр дүн", leaf: { href: "/results", label: "Үр дүн" } },
     ...(user
       ? [
           {

@@ -10,6 +10,7 @@ import { today } from "@/lib/settings";
 import {
   Deadline,
   Empty,
+  ImplBadge,
   InitiativeBadge,
   Notice,
   RequestRow,
@@ -43,7 +44,14 @@ export default async function UnitDeskPage({
   const [requests, initiatives, answered, onTimeRows, overdueCount, archive] = await Promise.all([
     unitDesk(unitId),
     prisma.initiative.findMany({
-      where: { unitId, status: { in: ["THRESHOLD_MET", "OVERDUE"] } },
+      where: {
+        unitId,
+        OR: [
+          { status: { in: ["THRESHOLD_MET", "OVERDUE"] } },
+          // Хүлээн авсан ч хэрэгжиж дуусаагүй — явцыг тайлагнах ёстой.
+          { status: "ANSWERED", implStage: { in: ["PLANNED", "IN_PROGRESS", "STALLED"] } },
+        ],
+      },
       include: { category: true, school: true },
       orderBy: { responseDueAt: "asc" },
     }),
@@ -72,6 +80,9 @@ export default async function UnitDeskPage({
       take: 30,
     }),
   ]);
+
+  // Хариу хүлээж буй нь эхэнд, хэрэгжилт тайлагнах нь дараа.
+  initiatives.sort((a, b) => Number(a.implStage !== null) - Number(b.implStage !== null));
 
   const onTime = answered > 0 ? Math.round((Number(onTimeRows[0]?.n ?? 0) / answered) * 100) : null;
   const urgent = requests.filter((r) => daysLeft(toCivilDate(r.dueAt), todayCivil) <= 3);
@@ -105,11 +116,11 @@ export default async function UnitDeskPage({
 
       {initiatives.length > 0 && (
         <section className="space-y-3">
-          <h3 className="sec-title">Босго давсан нийтийн санаачилга</h3>
+          <h3 className="sec-title">Нийтийн санаачилга — хариу, хэрэгжилт</h3>
           {initiatives.map((i) => (
             <article key={i.id} className="card p-4">
               <div className="flex flex-wrap items-center gap-2 mb-1">
-                <InitiativeBadge status={i.status} />
+                {i.implStage ? <ImplBadge stage={i.implStage} /> : <InitiativeBadge status={i.status} />}
                 <span className="text-[13px] text-ink3">{i.category.name}</span>
               </div>
               <h4 className="card-title">
@@ -120,13 +131,17 @@ export default async function UnitDeskPage({
               <div className="mt-2">
                 <SupportProgress supportCount={i.supportCount} threshold={i.threshold} compact />
               </div>
-              <div className="mt-2">
-                <Deadline
-                  at={i.responseDueAt}
-                  prefix="хариу өгөхөд "
-                  overduePrefix="хариу хоцорсон:"
-                />
-              </div>
+              {i.implStage ? (
+                <p className="hint mt-2">Хэрэгжилтийн явцыг тайлагнана уу — дэмжигчид хүлээж байна.</p>
+              ) : (
+                <div className="mt-2">
+                  <Deadline
+                    at={i.responseDueAt}
+                    prefix="хариу өгөхөд "
+                    overduePrefix="хариу хоцорсон:"
+                  />
+                </div>
+              )}
             </article>
           ))}
         </section>

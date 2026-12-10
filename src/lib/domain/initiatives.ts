@@ -628,7 +628,12 @@ export async function answerInitiative(
     });
     await tx.initiative.update({
       where: { id: initiativeId },
-      data: { status: "ANSWERED", answeredAt: new Date() },
+      data: {
+        status: "ANSWERED",
+        answeredAt: new Date(),
+        // Хүлээн авсан/товлосон бол хэрэгжилтийн явцыг тайлагнаж эхэлнэ.
+        implStage: input.outcome === "ACCEPTED" || input.outcome === "SCHEDULED" ? "PLANNED" : null,
+      },
     });
     await recordStatus(tx, initiativeId, init.status, "ANSWERED", {
       id: responder.id,
@@ -713,6 +718,7 @@ export async function getInitiative(id: number) {
       ...initiativeInclude,
       statusHistory: { orderBy: { createdAt: "asc" } },
       fromRequest: { select: { id: true, kind: true } },
+      updates: { orderBy: { createdAt: "desc" } },
     },
   });
 }

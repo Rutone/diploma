@@ -1605,3 +1605,57 @@ main table th {
   .skip-link:focus { top: 12px; outline: 2px solid #fff; outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { .skip-link { transition: none; } }
 }
+
+/* ═══ Хэрэгжилтийн явц, үр дүн ════════════════════════════════════ */
+@layer components {
+  .impl-steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    counter-reset: step;
+  }
+  .impl-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-3);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+  }
+  .impl-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    border: 2px solid currentColor;
+  }
+  .impl-step[data-state="done"] { color: var(--ok); border-color: transparent; }
+  .impl-step[data-state="done"] .impl-dot { background: currentColor; }
+  .impl-step[data-state="current"] { color: var(--brand-ink); background: var(--brand-soft); border-color: transparent; }
+  .impl-step[data-state="current"] .impl-dot { background: currentColor; }
+  .impl-step[data-state="stalled"] { color: var(--bad); border-color: var(--bad); }
+
+  .impl-feed { display: grid; gap: 0; }
+  .impl-item { padding: 12px 0; border-top: 1px solid var(--line); }
+  .impl-item:first-child { border-top: 0; padding-top: 0; }
+
+  .result-card { display: grid; gap: 10px; }
+  .result-answer {
+    border-left: 3px solid var(--line-2);
+    padding: 2px 0 2px 12px;
+    font-size: 14px;
+    color: var(--ink-2);
+    line-height: 1.55;
+  }
+  .result-answer[data-tone="green"] { border-color: var(--ok); }
+  .result-answer[data-tone="blue"] { border-color: var(--brand); }
+  .result-answer[data-tone="amber"] { border-color: #d97706; }
+  .result-answer[data-tone="red"] { border-color: var(--bad); }
+  @media (max-width: 520px) {
+    .impl-steps { grid-template-columns: 1fr; }
+  }
+}

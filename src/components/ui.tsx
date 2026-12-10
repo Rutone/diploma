@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import {
   AUDIENCES,
+  IMPL_STAGES,
   INITIATIVE_STATUS,
   REQUEST_KINDS,
   REQUEST_STATUS,
@@ -9,7 +10,7 @@ import {
   SCOPES,
   type Tone,
 } from "@/lib/labels";
-import type { InitiativeStatus, RequestStatus, ResponseOutcome } from "@/lib/prisma";
+import type { ImplStage, InitiativeStatus, RequestStatus, ResponseOutcome } from "@/lib/prisma";
 import { supportProgress } from "@/lib/rules/threshold";
 import { fmtDate, fmtNum, remaining, shortName } from "@/lib/format";
 import { IconChat, IconClock, IconUsers } from "./icons";
@@ -207,6 +208,7 @@ export type InitiativeCardData = {
   scopeSizeN: number;
   collectUntil: Date | null;
   responseDueAt: Date | null;
+  implStage?: ImplStage | null;
   category: { name: string };
   school: { code: string } | null;
   author: { name: string } | null;
@@ -232,6 +234,7 @@ export function InitiativeCard({ c }: { c: InitiativeCardData }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 mb-1">
             <InitiativeBadge status={c.status} />
+            {c.implStage && <ImplBadge stage={c.implStage} />}
             <span className="text-[13px] text-ink3">{c.category.name}</span>
           </div>
 
@@ -352,6 +355,82 @@ export function Timeline({
 }
 
 /* ═══ Албан хариу ════════════════════════════════════════════════ */
+
+/* ═══ Хэрэгжилтийн явц (Үр дүн) ═════════════════════════════════ */
+
+export function ImplBadge({ stage }: { stage: ImplStage }) {
+  const m = IMPL_STAGES[stage];
+  return <Badge tone={m.tone}>{m.label}</Badge>;
+}
+
+const STEPS: ImplStage[] = ["PLANNED", "IN_PROGRESS", "DONE"];
+
+/**
+ * Хүлээн авсан санаачилга юу болсныг харуулна: шатны зураас, товлосон
+ * хугацаа, нэгжийн тайлагнасан мэдээнүүд (шинэ нь дээр).
+ */
+export function ImplProgress({
+  stage,
+  updates,
+  unitName,
+  dueDate,
+  missed,
+}: {
+  stage: ImplStage;
+  updates: { id: number; stage: ImplStage; body: string; createdAt: Date }[];
+  unitName: string | null;
+  dueDate: Date | null;
+  missed: boolean;
+}) {
+  const at = stage === "STALLED" ? 1 : STEPS.indexOf(stage);
+  return (
+    <section id="progress" className="card p-4 sm:p-5 space-y-4 scroll-mt-4">
+      <h3 className="sec-title">Хэрэгжилтийн явц</h3>
+
+      <ol className="impl-steps" aria-label="Хэрэгжилтийн шат">
+        {STEPS.map((s, i) => (
+          <li
+            key={s}
+            className="impl-step"
+            data-state={i < at || stage === "DONE" ? "done" : i === at ? (stage === "STALLED" ? "stalled" : "current") : "todo"}
+            aria-current={i === at ? "step" : undefined}
+          >
+            <span className="impl-dot" aria-hidden />
+            <span>{i === at && stage === "STALLED" ? IMPL_STAGES.STALLED.label : IMPL_STAGES[s].label}</span>
+          </li>
+        ))}
+      </ol>
+
+      {dueDate && (
+        <p className="text-[13.5px]" style={{ color: missed ? "var(--bad)" : "var(--ink-3)" }}>
+          {missed
+            ? `Товлосон хугацаа (${fmtDate(dueDate.toISOString())}) өнгөрсөн ч хэрэгжиж дуусаагүй байна.`
+            : `Хэрэгжүүлэхээр товлосон хугацаа: ${fmtDate(dueDate.toISOString())}`}
+        </p>
+      )}
+
+      {updates.length === 0 ? (
+        <p className="text-[14px] text-ink3">
+          {unitName ?? "Хариуцсан нэгж"} хэрэгжүүлэхээр хүлээн авсан. Ажлын явцын мэдээ энд нийтлэгдэнэ.
+        </p>
+      ) : (
+        <ul className="impl-feed">
+          {updates.map((u) => (
+            <li key={u.id} className="impl-item">
+              <div className="flex flex-wrap items-center gap-2 mb-1">
+                <ImplBadge stage={u.stage} />
+                <span className="text-[12.5px] text-ink3">
+                  {fmtDate(u.createdAt.toISOString())} · {unitName ?? "Хариуцсан нэгж"}
+                </span>
+              </div>
+              <p className="text-[14.5px] text-ink2 leading-relaxed whitespace-pre-wrap">{u.body}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 export function ResponseBlock({
   r,

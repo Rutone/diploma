@@ -6,6 +6,7 @@ import { getInitiative } from "@/lib/domain/initiatives";
 import { getModerationParams } from "@/lib/settings";
 import { INITIATIVE_STATUS } from "@/lib/labels";
 import {
+  ImplProgress,
   InitiativeBadge,
   Notice,
   ResponseBlock,
@@ -13,7 +14,8 @@ import {
   SupportProgress,
   Timeline,
 } from "@/components/ui";
-import { AnswerForm, Countdown } from "@/components/client";
+import { AnswerForm, Countdown, ImplUpdateForm } from "@/components/client";
+import { scheduleMissed } from "@/lib/domain/results";
 import { fmtDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -80,6 +82,19 @@ export default async function UnitInitiativePage({
 
         {canAnswer && (
           <AnswerForm id={init.id} target="initiative" minChars={moderation.responseMinChars} />
+        )}
+
+        {init.implStage && (
+          <>
+            <ImplProgress
+              stage={init.implStage}
+              updates={init.updates}
+              unitName={init.unit?.name ?? null}
+              dueDate={init.responses[0]?.outcome === "SCHEDULED" ? init.responses[0].dueDate : null}
+              missed={scheduleMissed(init)}
+            />
+            <ImplUpdateForm id={init.id} current={init.implStage} />
+          </>
         )}
       </div>
 

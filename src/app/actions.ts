@@ -8,6 +8,8 @@ import { getModerationParams } from "@/lib/settings";
 import * as Initiatives from "@/lib/domain/initiatives";
 import * as Requests from "@/lib/domain/requests";
 import { markAllRead } from "@/lib/domain/notifications";
+import { postImplementationUpdate } from "@/lib/domain/results";
+import type { ImplStage } from "@/lib/prisma";
 import { REJECTION_REASONS } from "@/lib/labels";
 
 export type ActionResult = { ok: boolean; error?: string; info?: string };
@@ -352,6 +354,26 @@ export async function unitAnswerInitiative(_prev: unknown, fd: FormData): Promis
 }
 
 /* ═══ Сэтгэгдэл ══════════════════════════════════════════════════ */
+
+/** Хэрэгжилтийн явцын мэдээ — нэгж, модератор (Үр дүн хэсэг). */
+export async function postImplUpdate(_prev: unknown, fd: FormData): Promise<ActionResult> {
+  const { user, error } = await participant();
+  if (!user) return error;
+
+  const id = Number(fd.get("id"));
+  if (!Number.isInteger(id) || id <= 0) return err("Санаачилга олдсонгүй.");
+  const stage = oneOf<ImplStage>(fd.get("stage"), ["PLANNED", "IN_PROGRESS", "DONE", "STALLED"], "IN_PROGRESS");
+  if (!stage) return err("Хэрэгжилтийн шат буруу байна.");
+
+  const res = await postImplementationUpdate(id, user, { stage, body: String(fd.get("body") ?? "") });
+  if (!res.ok) return err(res.error);
+
+  revalidatePath(`/initiatives/${id}`);
+  revalidatePath(`/unit/initiatives/${id}`);
+  revalidatePath("/results");
+  revalidatePath("/unit");
+  return { ok: true, info: "Мэдээ нийтлэгдэж, дэмжигчдэд мэдэгдлээ." };
+}
 
 export async function addComment(_prev: unknown, fd: FormData): Promise<ActionResult> {
   const { user, error } = await participant();

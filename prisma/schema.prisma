@@ -20,7 +20,9 @@ datasource db {
   provider = "postgresql"
 }
 
-/* ═══ Тоочсон төрлүүд ════════════════════════════════════════════ */
+/**
+ * ═══ Тоочсон төрлүүд ════════════════════════════════════════════
+ */
 
 /// Гишүүний төрөл — SSO-оос ирнэ. Хэн болохыг заана.
 enum MemberType {
@@ -98,6 +100,15 @@ enum ResponseOutcome {
   DECLINED // Татгалзсан
 }
 
+/// Хүлээн авсан санаачилгын хэрэгжилтийн шат — оюутнууд үр дүнг харж
+/// итгэл үнэмшилтэй оролцоход зориулав.
+enum ImplStage {
+  PLANNED // Төлөвлөсөн — хүлээн авсан, ажил эхлээгүй
+  IN_PROGRESS // Хэрэгжиж буй
+  DONE // Хэрэгжсэн
+  STALLED // Түр зогссон — шалтгааныг тайлбарлана
+}
+
 /// Мэдэгдлийн төрөл (FR-28).
 enum NotificationKind {
   STATUS_CHANGED
@@ -110,7 +121,9 @@ enum NotificationKind {
   MESSAGE // Хаалттай хүсэлтийн харилцан ярианд шинэ мессеж ирсэн
 }
 
-/* ═══ Лавлах хүснэгтүүд ══════════════════════════════════════════ */
+/**
+ * ═══ Лавлах хүснэгтүүд ══════════════════════════════════════════
+ */
 
 /// Бүрэлдэхүүн сургууль. Хэрэглэгчийн харьяалал ба санаачилгын хамрах
 /// хүрээнд ашиглагдана (тайлангийн Хүснэгт 2.26-гийн N).
@@ -165,7 +178,9 @@ model Category {
   @@map("category")
 }
 
-/* ═══ Хэрэглэгч ба сесс ══════════════════════════════════════════ */
+/**
+ * ═══ Хэрэглэгч ба сесс ══════════════════════════════════════════
+ */
 
 /// Хэрэглэгч. ssoSub нь SSO-ийн давтагдашгүй танигч — «нэг хүн нэг бүртгэл»
 /// зарчим үүн дээр тулгуурладаг (тайлангийн Бүлэг 1.1.1).
@@ -186,18 +201,19 @@ model User {
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   lastLoginAt DateTime?  @map("last_login_at") @db.Timestamptz(6)
 
-  school           School?         @relation(fields: [schoolId], references: [id], onDelete: SetNull)
-  unit             Unit?           @relation(fields: [unitId], references: [id], onDelete: SetNull)
-  sessions         Session[]
-  requests         Request[]
-  initiatives      Initiative[]
-  supports         Support[]
-  responses        Response[]
-  statusChanges    StatusHistory[]
-  notifications    Notification[]
-  comments         Comment[]
-  commentReports   CommentReport[]
-  requestMessages  RequestMessage[]
+  school            School?            @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  unit              Unit?              @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  sessions          Session[]
+  requests          Request[]
+  initiatives       Initiative[]
+  supports          Support[]
+  responses         Response[]
+  initiativeUpdates InitiativeUpdate[]
+  statusChanges     StatusHistory[]
+  notifications     Notification[]
+  comments          Comment[]
+  commentReports    CommentReport[]
+  requestMessages   RequestMessage[]
 
   @@index([active, memberType, schoolId, year])
   @@map("app_user")
@@ -216,7 +232,9 @@ model Session {
   @@map("session")
 }
 
-/* ═══ Хаалттай суваг: санал, гомдол ══════════════════════════════ */
+/**
+ * ═══ Хаалттай суваг: санал, гомдол ══════════════════════════════
+ */
 
 /// Хаалттай сувгийн хүсэлт. Зөвхөн гаргагч, хариуцсан нэгж, модератор
 /// харна (FR-07, NFR-06).
@@ -278,7 +296,9 @@ model RequestMessage {
   @@map("request_message")
 }
 
-/* ═══ Нээлттэй суваг: санаачилга ═════════════════════════════════ */
+/**
+ * ═══ Нээлттэй суваг: санаачилга ═════════════════════════════════
+ */
 
 /// Нийтийн санаачилга.
 ///
@@ -288,11 +308,11 @@ model RequestMessage {
 /// supportCount— дэмжлэгийн тоолуур. support хүснэгттэй транзакцаар
 ///               хамт шинэчлэгдэнэ (2.11.3).
 model Initiative {
-  id        Int              @id @default(autoincrement())
-  status    InitiativeStatus @default(DRAFT)
-  title     String
-  summary   String
-  body      String
+  id      Int              @id @default(autoincrement())
+  status  InitiativeStatus @default(DRAFT)
+  title   String
+  summary String
+  body    String
 
   categoryId String   @map("category_id") @db.Uuid
   scope      Scope    @default(UNIVERSITY)
@@ -307,14 +327,16 @@ model Initiative {
   threshold    Int @default(0)
   supportCount Int @default(0) @map("support_count")
 
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  submittedAt   DateTime? @map("submitted_at") @db.Timestamptz(6)
-  publishedAt   DateTime? @map("published_at") @db.Timestamptz(6)
-  collectUntil  DateTime? @map("collect_until") @db.Timestamptz(6)
-  thresholdAt   DateTime? @map("threshold_at") @db.Timestamptz(6)
-  responseDueAt DateTime? @map("response_due_at") @db.Timestamptz(6)
-  answeredAt    DateTime? @map("answered_at") @db.Timestamptz(6)
-  closedAt      DateTime? @map("closed_at") @db.Timestamptz(6)
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  submittedAt   DateTime?  @map("submitted_at") @db.Timestamptz(6)
+  publishedAt   DateTime?  @map("published_at") @db.Timestamptz(6)
+  collectUntil  DateTime?  @map("collect_until") @db.Timestamptz(6)
+  thresholdAt   DateTime?  @map("threshold_at") @db.Timestamptz(6)
+  responseDueAt DateTime?  @map("response_due_at") @db.Timestamptz(6)
+  answeredAt    DateTime?  @map("answered_at") @db.Timestamptz(6)
+  implStage     ImplStage? @map("impl_stage") // зөвхөн хүлээн авсан/товлосон хариутай
+  implementedAt DateTime?  @map("implemented_at") @db.Timestamptz(6)
+  closedAt      DateTime?  @map("closed_at") @db.Timestamptz(6)
 
   /// Модераторын шийдвэр. Татгалзах, нуух, хамрах хүрээ засах бүрт
   /// шалтгаан заавал бичигдэнэ (FR-19, FR-20, FR-22).
@@ -323,15 +345,16 @@ model Initiative {
   reasonCode    String?   @map("reason_code")
   moderatorNote String?   @map("moderator_note")
 
-  category      Category        @relation(fields: [categoryId], references: [id])
-  school        School?         @relation(fields: [schoolId], references: [id], onDelete: SetNull)
-  unit          Unit?           @relation(fields: [unitId], references: [id], onDelete: SetNull)
-  author        User?           @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  category      Category           @relation(fields: [categoryId], references: [id])
+  school        School?            @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  unit          Unit?              @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  author        User?              @relation(fields: [authorId], references: [id], onDelete: SetNull)
   supports      Support[]
   responses     Response[]
+  updates       InitiativeUpdate[]
   statusHistory StatusHistory[]
   comments      Comment[]
-  fromRequest   Request?        @relation("RequestConversion")
+  fromRequest   Request?           @relation("RequestConversion")
 
   /// Хугацаа шалгах цаг хэмжигчийн индекс — тайлангийн idx_initiative_status
   @@index([status, collectUntil])
@@ -387,7 +410,9 @@ model CommentReport {
   @@map("comment_report")
 }
 
-/* ═══ Хариу, түүх, мэдэгдэл ══════════════════════════════════════ */
+/**
+ * ═══ Хариу, түүх, мэдэгдэл ══════════════════════════════════════
+ */
 
 /// Нэгжийн албан хариу. Хүсэлт ЭСВЭЛ санаачилгын яг нэгтэй холбогдоно —
 /// тайлангийн chk_target хязгаарлалт.
@@ -408,6 +433,23 @@ model Response {
   @@index([requestId])
   @@index([initiativeId])
   @@map("response")
+}
+
+/// Хэрэгжилтийн явцын мэдээ — нэгж албан хариу өгсний дараа юу хийснээ
+/// олон нийтэд тайлагнана. Нийтэд ил, засварлагдахгүй (ул мөр үлдэнэ).
+model InitiativeUpdate {
+  id           Int       @id @default(autoincrement())
+  initiativeId Int       @map("initiative_id")
+  stage        ImplStage
+  body         String
+  authorId     String?   @map("author_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  initiative Initiative @relation(fields: [initiativeId], references: [id], onDelete: Cascade)
+  author     User?      @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([initiativeId, createdAt])
+  @@map("initiative_update")
 }
 
 /// Төлөвийн өөрчлөлт бүр — хэн, хэзээ, ямар шалтгаанаар (FR-29, NFR-07).
@@ -434,15 +476,15 @@ model StatusHistory {
 
 /// Хэрэглэгчийн мэдэгдэл (FR-28).
 model Notification {
-  id           Int              @id @default(autoincrement())
-  userId       String           @map("user_id") @db.Uuid
-  kind         NotificationKind
-  title        String
-  body         String           @default("")
-  href         String           @default("")
-  readAt       DateTime?        @map("read_at") @db.Timestamptz(6)
-  emailedAt    DateTime?        @map("emailed_at") @db.Timestamptz(6)
-  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  id        Int              @id @default(autoincrement())
+  userId    String           @map("user_id") @db.Uuid
+  kind      NotificationKind
+  title     String
+  body      String           @default("")
+  href      String           @default("")
+  readAt    DateTime?        @map("read_at") @db.Timestamptz(6)
+  emailedAt DateTime?        @map("emailed_at") @db.Timestamptz(6)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -450,7 +492,9 @@ model Notification {
   @@map("notification")
 }
 
-/* ═══ Тохиргоо ═══════════════════════════════════════════════════ */
+/**
+ * ═══ Тохиргоо ═══════════════════════════════════════════════════
+ */
 
 /// p, T_min, q болон хугацааны параметрүүд. key–value, jsonb.
 /// Админ самбараас код өөрчлөхгүйгээр тохируулна (FR-24, NFR-13).

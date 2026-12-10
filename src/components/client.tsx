@@ -2,13 +2,14 @@
 
 import { useActionState, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
-import { COMMENT_REPORT_REASONS, REJECTION_REASONS, RESPONSE_OUTCOMES, RATINGS } from "@/lib/labels";
+import { COMMENT_REPORT_REASONS, IMPL_STAGES, REJECTION_REASONS, RESPONSE_OUTCOMES, RATINGS } from "@/lib/labels";
 import {
   addComment,
   closeRequest,
   moderateApprove,
   moderateReject,
   moderateRoute,
+  postImplUpdate,
   postRequestMessage,
   reportComment,
   submitRequest,
@@ -392,6 +393,74 @@ export function ModerationForm({
 }
 
 /* ═══ Нэгжийн албан хариу ════════════════════════════════════════ */
+
+/**
+ * Хэрэгжилтийн явцын мэдээ (Үр дүн). Нийтэд ил, засварлагдахгүй тул
+ * илгээхээс өмнө анхааруулна.
+ */
+export function ImplUpdateForm({ id, current }: { id: number; current: keyof typeof IMPL_STAGES }) {
+  const [state, setState] = useState<ActionResult | null>(null);
+  const [stage, setStage] = useState<keyof typeof IMPL_STAGES>(current === "PLANNED" ? "IN_PROGRESS" : current);
+  const [body, setBody] = useState("");
+  const min = stage === "STALLED" ? 50 : 20;
+
+  return (
+    <form
+      action={async (fd) => {
+        const r = await postImplUpdate(null, fd);
+        setState(r);
+        if (r.ok) setBody("");
+      }}
+      className="card p-4 sm:p-5 space-y-4"
+    >
+      <input type="hidden" name="id" value={id} />
+      <h3 className="sec-title">Хэрэгжилтийн явц тайлагнах</h3>
+
+      <div>
+        <span className="label">Одоогийн шат</span>
+        <div className="grid sm:grid-cols-2 gap-2">
+          {(Object.keys(IMPL_STAGES) as (keyof typeof IMPL_STAGES)[]).map((k) => (
+            <label key={k} className="choice">
+              <input type="radio" name="stage" value={k} checked={stage === k} onChange={() => setStage(k)} />
+              <div>
+                <div className="font-medium text-[14.5px]">{IMPL_STAGES[k].label}</div>
+                <div className="hint">{IMPL_STAGES[k].hint}</div>
+              </div>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <div className="flex items-center justify-between">
+          <label className="label" htmlFor="impl-body">
+            {stage === "DONE" ? "Юу хэрэгжсэн, ямар үр дүн гарсан" : stage === "STALLED" ? "Яагаад зогссон, цаашид юу хийх" : "Юу хийсэн, дараагийн алхам"}
+          </label>
+          <Counter value={body} min={min} />
+        </div>
+        <textarea
+          id="impl-body"
+          name="body"
+          className="textarea"
+          rows={6}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          placeholder={
+            stage === "DONE"
+              ? "Жишээ: 3-р байрны 12 компьютерыг 11-р сарын 20-нд шинэчиллээ. Одоо бүх лабораторийн компьютер ажиллаж байна."
+              : "Тоо, огноо, газар зэргийг тодорхой бичвэл оюутнууд үр дүнг илүү ойлгоно."
+          }
+        />
+        <p className="hint mt-1">
+          Мэдээ нийтэд ил харагдаж, дэмжигч бүрт мэдэгдэл очно. Нийтлэгдсэний дараа засварлагдахгүй.
+        </p>
+      </div>
+
+      <Submit>Мэдээ нийтлэх</Submit>
+      <Msg r={state} />
+    </form>
+  );
+}
 
 export function AnswerForm({
   id,

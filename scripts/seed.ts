@@ -655,6 +655,36 @@ async function main() {
           responderId: bolormaa.id,
         },
       });
+
+      // «Үр дүн» хэсэг — нэгж хэрэгжилтийн явцаа тайлагнасан жишээ.
+      const t = Date.now();
+      await prisma.initiativeUpdate.createMany({
+        data: [
+          {
+            initiativeId: created.id,
+            stage: "IN_PROGRESS",
+            body:
+              "Гүйцэтгэгч 304, 305 тоот танхимын радиаторыг сольж дууслаа. 401, 402, 405 тоот танхимд " +
+              "ажил үргэлжилж байгаа тул эдгээр танхимын хичээлийг түр 1-р давхарт шилжүүлсэн.",
+            authorId: bolormaa.id,
+            createdAt: new Date(t - 2 * 3_600_000),
+          },
+          {
+            initiativeId: created.id,
+            stage: "DONE",
+            body:
+              "5 танхимын радиаторыг бүрэн сольж, халаалтын системийг угаав. Солисны дараах хэмжилтээр " +
+              "танхимуудын дундаж температур 16 хэмээс 21 хэм болж нэмэгдсэн. Нийт зардал 18.4 сая төгрөг. " +
+              "Хичээлүүд өөрийн танхимдаа буцаж орлоо.",
+            authorId: bolormaa.id,
+            createdAt: new Date(t - 3_600_000),
+          },
+        ],
+      });
+      await prisma.initiative.update({
+        where: { id: created.id },
+        data: { implStage: "DONE", implementedAt: new Date(t - 3_600_000) },
+      });
     }
   }
 

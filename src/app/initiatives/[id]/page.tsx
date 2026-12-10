@@ -10,10 +10,13 @@ import {
   PUBLIC_STATUSES,
 } from "@/lib/domain/initiatives";
 import { isWithinScope } from "@/lib/domain/scope";
+import { scheduleMissed } from "@/lib/domain/results";
 import { getModerationParams } from "@/lib/settings";
 import { INITIATIVE_STATUS, MEMBER_TYPES, REJECTION_REASONS } from "@/lib/labels";
 import {
   Deadline,
+  ImplBadge,
+  ImplProgress,
   InitiativeBadge,
   Notice,
   ResponseBlock,
@@ -104,6 +107,11 @@ export default async function InitiativePage({ params }: { params: Promise<{ id:
         <article className="card p-5 sm:p-6">
           <div className="flex flex-wrap items-center gap-2 mb-2">
             <InitiativeBadge status={init.status} />
+            {init.implStage && (
+              <a href="#progress" aria-label="Хэрэгжилтийн явц руу очих">
+                <ImplBadge stage={init.implStage} />
+              </a>
+            )}
             <span className="text-[13px] text-ink3">{init.category.name}</span>
           </div>
 
@@ -171,6 +179,16 @@ export default async function InitiativePage({ params }: { params: Promise<{ id:
             r={{ ...r, responder: null }}
           />
         ))}
+
+        {init.implStage && (
+          <ImplProgress
+            stage={init.implStage}
+            updates={init.updates}
+            unitName={init.unit?.name ?? null}
+            dueDate={init.responses[0]?.outcome === "SCHEDULED" ? init.responses[0].dueDate : null}
+            missed={scheduleMissed(init)}
+          />
+        )}
 
         {/* ── Модераторын самбар ── */}
         {init.status === "IN_REVIEW" && can(user, "MODERATOR") && (

@@ -170,6 +170,33 @@ export const INITIATIVE_STATUS: Record<
   ARCHIVED: { label: "Архивласан", tone: "gray", hint: "Архивт шилжсэн." },
 };
 
+/** Хүлээн авсан санаачилгын хэрэгжилтийн шат — «Үр дүн» хэсэг. */
+export const IMPL_STAGES: Record<
+  "PLANNED" | "IN_PROGRESS" | "DONE" | "STALLED",
+  { label: string; hint: string; tone: Tone }
+> = {
+  PLANNED: {
+    label: "Төлөвлөсөн",
+    hint: "Хүлээн авсан, хэрэгжүүлэх ажил хараахан эхлээгүй.",
+    tone: "blue",
+  },
+  IN_PROGRESS: {
+    label: "Хэрэгжиж буй",
+    hint: "Хариуцсан нэгж ажлыг эхлүүлсэн.",
+    tone: "amber",
+  },
+  DONE: {
+    label: "Хэрэгжсэн",
+    hint: "Ажил дууссан — үр дүнг доор тайлагнасан.",
+    tone: "green",
+  },
+  STALLED: {
+    label: "Түр зогссон",
+    hint: "Хэрэгжилт саатсан — шалтгааныг нэгж тайлбарласан.",
+    tone: "red",
+  },
+};
+
 export const RESPONSE_OUTCOMES: Record<
   ResponseOutcome,
   { label: string; hint: string; tone: Tone }
