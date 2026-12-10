@@ -666,14 +666,17 @@ export const initiativeInclude = {
 
 export type InitiativeCard = Prisma.InitiativeGetPayload<{ include: typeof initiativeInclude }>;
 
-export async function listInitiatives(opts: {
+type ListOpts = {
   statuses?: InitiativeStatus[];
   categoryId?: string;
   audience?: Audience;
   scope?: Scope;
   q?: string;
   take?: number;
-}): Promise<InitiativeCard[]> {
+  skip?: number;
+};
+
+function listWhere(opts: ListOpts): Prisma.InitiativeWhereInput {
   const where: Prisma.InitiativeWhereInput = {
     status: { in: opts.statuses ?? PUBLIC_STATUSES },
   };
@@ -686,13 +689,21 @@ export async function listInitiatives(opts: {
       { summary: { contains: opts.q, mode: "insensitive" } },
     ];
   }
+  return where;
+}
 
+export async function listInitiatives(opts: ListOpts): Promise<InitiativeCard[]> {
   return prisma.initiative.findMany({
-    where,
+    where: listWhere(opts),
     include: initiativeInclude,
-    orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+    orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
     take: opts.take ?? 60,
+    skip: opts.skip ?? 0,
   });
+}
+
+export async function countInitiatives(opts: ListOpts): Promise<number> {
+  return prisma.initiative.count({ where: listWhere(opts) });
 }
 
 export async function getInitiative(id: number) {

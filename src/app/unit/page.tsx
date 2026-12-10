@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { can, currentUser } from "@/lib/auth/session";
-import { unitDesk } from "@/lib/domain/requests";
+import { requestInclude, unitDesk } from "@/lib/domain/requests";
 import { toCivilDate } from "@/lib/rules/dates";
 import { daysLeft } from "@/lib/rules/deadline";
 import { today } from "@/lib/settings";
@@ -21,7 +21,12 @@ import {
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Нэгжийн самбар" };
 
-export default async function UnitDeskPage() {
+export default async function UnitDeskPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const q = (await searchParams).q?.trim().slice(0, 100) || undefined;
   const user = await currentUser();
   if (!user) redirect("/auth/login");
   if (!can(user, "UNIT_STAFF") || !user.unitId) {
@@ -35,7 +40,7 @@ export default async function UnitDeskPage() {
   const unitId = user.unitId;
   const todayCivil = today();
 
-  const [requests, initiatives, answered, onTimeRows, overdueCount] = await Promise.all([
+  const [requests, initiatives, answered, onTimeRows, overdueCount, archive] = await Promise.all([
     unitDesk(unitId),
     prisma.initiative.findMany({
       where: { unitId, status: { in: ["THRESHOLD_MET", "OVERDUE"] } },
@@ -47,6 +52,25 @@ export default async function UnitDeskPage() {
       SELECT COUNT(*)::bigint AS n FROM "request"
       WHERE "unit_id" = ${unitId}::uuid AND "answered_at" IS NOT NULL AND "answered_at" <= "due_at"`,
     prisma.request.count({ where: { unitId, status: "OVERDUE" } }),
+    // Шийдвэрлэсэн хүсэлтийн архив — өмнөх хариугаа эргэж харах, ижил
+    // асуудалд нийцтэй хариу өгөхөд хэрэгтэй.
+    prisma.request.findMany({
+      where: {
+        unitId,
+        status: { in: ["ANSWERED", "CLOSED", "CONVERTED"] },
+        ...(q
+          ? {
+              OR: [
+                { title: { contains: q, mode: "insensitive" as const } },
+                { body: { contains: q, mode: "insensitive" as const } },
+              ],
+            }
+          : {}),
+      },
+      include: requestInclude,
+      orderBy: [{ answeredAt: "desc" }, { id: "desc" }],
+      take: 30,
+    }),
   ]);
 
   const onTime = answered > 0 ? Math.round((Number(onTimeRows[0]?.n ?? 0) / answered) * 100) : null;
@@ -120,6 +144,41 @@ export default async function UnitDeskPage() {
               href={`/unit/requests/${r.id}`}
             />
           ))
+        )}
+      </section>
+
+      <section className="space-y-3" id="archive">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h3 className="sec-title">Шийдвэрлэсэн хүсэлт</h3>
+          <form method="get" action="/unit#archive" className="flex gap-2" role="search">
+            <input
+              type="search"
+              name="q"
+              defaultValue={q}
+              placeholder="Гарчиг, агуулгаар хайх…"
+              aria-label="Шийдвэрлэсэн хүсэлтээс хайх"
+              className="input"
+            />
+            <button type="submit" className="btn btn-ghost btn-sm">
+              Хайх
+            </button>
+          </form>
+        </div>
+        {archive.length === 0 ? (
+          <Empty text={q ? `«${q}» гэсэн шийдвэрлэсэн хүсэлт олдсонгүй.` : "Шийдвэрлэсэн хүсэлт хараахан алга."} />
+        ) : (
+          <>
+            {archive.map((r) => (
+              <RequestRow
+                key={r.id}
+                r={r as unknown as RequestRowData}
+                href={`/unit/requests/${r.id}`}
+              />
+            ))}
+            {archive.length === 30 && (
+              <p className="hint">Сүүлийн 30 хүсэлтийг харуулав. Хайлтаар нарийсгана уу.</p>
+            )}
+          </>
         )}
       </section>
     </div>

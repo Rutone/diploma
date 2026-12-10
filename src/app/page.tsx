@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma, type Audience, type InitiativeStatus } from "@/lib/prisma";
 import { currentUser } from "@/lib/auth/session";
-import { listInitiatives } from "@/lib/domain/initiatives";
+import { countInitiatives, listInitiatives } from "@/lib/domain/initiatives";
 import { AUDIENCES, INITIATIVE_TABS } from "@/lib/labels";
 import { InitiativeCard, Empty, Notice, type InitiativeCardData } from "@/components/ui";
 import { IconFlag, IconScale } from "@/components/icons";
@@ -11,15 +11,18 @@ import { fmtNum } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
+const PAGE_SIZE = 20;
+
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; cat?: string; aud?: string; q?: string }>;
+  searchParams: Promise<{ tab?: string; cat?: string; aud?: string; q?: string; page?: string }>;
 }) {
   const sp = await searchParams;
   const tab = INITIATIVE_TABS.find((t) => t.key === sp.tab) ?? INITIATIVE_TABS[0];
   const aud = sp.aud && sp.aud in AUDIENCES ? (sp.aud as Audience) : undefined;
   const q = sp.q?.trim() || undefined;
+  const page = Math.max(1, Math.floor(Number(sp.page) || 1));
 
   const [user, categories] = await Promise.all([
     currentUser(),
@@ -27,13 +30,15 @@ export default async function Home({
   ]);
   const cat = sp.cat ? categories.find((c) => c.code === sp.cat) : undefined;
 
-  const [items, counts, myDrafts, openRequests] = await Promise.all([
-    listInitiatives({
-      statuses: tab.statuses as InitiativeStatus[],
-      categoryId: cat?.id,
-      audience: aud,
-      q,
-    }),
+  const filter = {
+    statuses: tab.statuses as InitiativeStatus[],
+    categoryId: cat?.id,
+    audience: aud,
+    q,
+  };
+  const [items, total, counts, myDrafts, openRequests] = await Promise.all([
+    listInitiatives({ ...filter, take: PAGE_SIZE, skip: (page - 1) * PAGE_SIZE }),
+    countInitiatives(filter),
     Promise.all(
       INITIATIVE_TABS.map((t) =>
         prisma.initiative.count({ where: { status: { in: t.statuses as InitiativeStatus[] } } })
@@ -121,8 +126,8 @@ export default async function Home({
       {/* Жагсаалт анх нуугдмал; хайлт, шүүлтүүр, таб ашигласан үед нээлттэй ирнэ. */}
       <ListToggleProvider
         key={`${tab.key}|${q ?? ""}|${cat?.code ?? ""}|${aud ?? ""}`}
-        initiallyOpen={Boolean(sp.tab || q || cat || aud)}
-        count={items.length}
+        initiallyOpen={Boolean(sp.tab || q || cat || aud || page > 1)}
+        count={total}
       >
         {/* ── Шүүлтүүр: хайлт + ангилал + бүлэг, доор нь төлөвийн таб ── */}
         <section className="card filter-panel" aria-label="Санаачилга шүүх">
@@ -161,7 +166,7 @@ export default async function Home({
         {(q || cat || aud) && (
           <div className="active-filters">
             <span className="text-ink3">
-              {fmtNum(items.length)} санаачилга олдлоо:
+              {fmtNum(total)} санаачилга олдлоо:
             </span>
             {q && (
               <Link href={qs({ q: undefined })} scroll={false} className="filter-chip">
@@ -197,6 +202,27 @@ export default async function Home({
                 />
               ))}
             </div>
+          )}
+          {total > PAGE_SIZE && (
+            <nav className="flex items-center justify-between gap-3 mt-4 text-[13.5px]" aria-label="Хуудаслалт">
+              {page > 1 ? (
+                <Link href={qs({ page: page > 2 ? String(page - 1) : undefined })} className="btn btn-ghost btn-sm">
+                  ← Өмнөх
+                </Link>
+              ) : (
+                <span />
+              )}
+              <span className="text-ink3">
+                {page} / {Math.ceil(total / PAGE_SIZE)} хуудас
+              </span>
+              {page * PAGE_SIZE < total ? (
+                <Link href={qs({ page: String(page + 1) })} className="btn btn-ghost btn-sm">
+                  Дараах →
+                </Link>
+              ) : (
+                <span />
+              )}
+            </nav>
           )}
         </ListToggleArea>
       </ListToggleProvider>
