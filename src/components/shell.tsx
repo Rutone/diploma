@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { logout } from "@/app/actions";
 import Footer from "./footer";
 import {
@@ -48,9 +48,9 @@ function titleFor(path: string) {
 }
 
 /* ── Цэсний бүтэц ────────────────────────────────────────────────────
-   ШУТИС-ийн сайтуудын (жишээ нь эрдэм шинжилгээний мэдээллийн систем)
-   дээд цэс шиг: цагаан толгойн доор хар хөх мөр, том үсэгтэй холбоосууд,
-   сумтай бүлэг нь доош нээгдэх цэс. Идэвхтэй мөрийн доор шар зураас.   */
+   Цагаан толгойн доор зүүн талд хар хөх босоо цэс: том үсэгтэй
+   холбоосууд, сумтай бүлэг нь доороо дэлгэгдэнэ. Идэвхтэй мөрийн зүүн
+   талд шар зураас. Гар утсан дээр дээд мөрөнд "Цэс" товчоор нээгдэнэ.  */
 
 type NavLeaf = { href: string; label: string; count?: number };
 type NavEntry =
@@ -77,29 +77,23 @@ export default function Shell({
   const path = usePathname();
   /** Гар утсан дээрх цэс нээлттэй эсэх. */
   const [mobileOpen, setMobileOpen] = useState(false);
-  /** Нээлттэй байгаа доош нээгдэх бүлэг. */
-  const [menu, setMenu] = useState<string | null>(null);
-  const navRef = useRef<HTMLElement>(null);
+  /**
+   * Хэрэглэгчийн гараар нээсэн/хаасан бүлгүүд. Тохируулаагүй бүлэг нь
+   * идэвхтэй хуудсаа агуулж байвал нээлттэй харагдана.
+   */
+  const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({});
 
-  // Цэсний гадна дарах эсвэл Esc дарахад нээлттэй бүлгийг хаана.
+  // Гар утсан дээр Esc дарахад цэсийг хаана.
   useEffect(() => {
-    if (!menu) return;
-    function onDown(e: PointerEvent) {
-      if (navRef.current && !navRef.current.contains(e.target as Node)) setMenu(null);
-    }
+    if (!mobileOpen) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setMenu(null);
+      if (e.key === "Escape") setMobileOpen(false);
     }
-    document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [menu]);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [mobileOpen]);
 
   function closeAll() {
-    setMenu(null);
     setMobileOpen(false);
   }
 
@@ -201,129 +195,135 @@ export default function Shell({
         </div>
       </header>
 
-      {/* ── Хар хөх цэсний мөр ── */}
-      <nav ref={navRef} className="mainnav" aria-label="Үндсэн цэс">
-        <div className="site-wrap mainnav-row">
-          <button
-            type="button"
-            className="mainnav-burger"
-            onClick={() => setMobileOpen((o) => !o)}
-            aria-expanded={mobileOpen}
-            aria-controls="mainnav-list"
-            aria-label={mobileOpen ? "Цэсийг хаах" : "Цэс нээх"}
-          >
-            {mobileOpen ? <IconClose size={22} /> : <IconMenu size={22} />}
-            <span>Цэс</span>
-          </button>
-
-          <ul id="mainnav-list" className="mainnav-list" data-open={mobileOpen}>
-            {entries.map((e) => {
-              if (e.kind === "link") {
-                return (
-                  <li key={e.key}>
-                    <Link
-                      href={e.leaf.href}
-                      className="mainnav-item"
-                      data-active={leafActive(path, e.leaf.href)}
-                      onClick={closeAll}
-                    >
-                      {e.label}
-                      {!!e.leaf.count && <span className="nav-count">{e.leaf.count}</span>}
-                    </Link>
-                  </li>
-                );
-              }
-
-              const hasActive = e.children.some((c) => leafActive(path, c.href));
-              const isOpen = menu === e.key;
-              const sum = e.children.reduce((a, c) => a + (c.count ?? 0), 0);
-
-              return (
-                <li key={e.key} className="mainnav-group">
-                  <button
-                    type="button"
-                    className="mainnav-item"
-                    data-active={hasActive}
-                    aria-expanded={isOpen}
-                    aria-controls={`mainnav-sub-${e.key}`}
-                    onClick={() => setMenu(isOpen ? null : e.key)}
-                  >
-                    {e.label}
-                    {sum > 0 && <span className="nav-count">{sum}</span>}
-                    <IconChevronDown className="mainnav-caret" size={14} />
-                  </button>
-
-                  {isOpen && (
-                    <div id={`mainnav-sub-${e.key}`} className="mainnav-drop">
-                      {e.children.map((c) => (
-                        <Link
-                          key={c.href}
-                          href={c.href}
-                          className="mainnav-drop-item"
-                          data-active={leafActive(path, c.href)}
-                          onClick={closeAll}
-                        >
-                          <span>{c.label}</span>
-                          {!!c.count && <span className="nav-count">{c.count}</span>}
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-
-          {/* Баруун тал: сэдэв солих, хэрэглэгч / нэвтрэх */}
-          <div className="mainnav-tools">
+      <div className="shell-body">
+        {/* ── Зүүн талын хар хөх цэс ── */}
+        <nav className="sidenav" aria-label="Үндсэн цэс">
+          <div className="sidenav-inner">
             <button
-              className="mainnav-icon"
-              onClick={toggleTheme}
-              aria-label="Гэрэлт / харанхуй горим солих"
-              title="Гэрэлт / харанхуй горим солих"
+              type="button"
+              className="sidenav-burger"
+              onClick={() => setMobileOpen((o) => !o)}
+              aria-expanded={mobileOpen}
+              aria-controls="sidenav-list"
+              aria-label={mobileOpen ? "Цэсийг хаах" : "Цэс нээх"}
             >
-              <span className="only-light"><IconMoon size={20} /></span>
-              <span className="only-dark"><IconSun size={20} /></span>
+              {mobileOpen ? <IconClose size={22} /> : <IconMenu size={22} />}
+              <span>Цэс</span>
             </button>
 
-            {user ? (
-              <>
-                <div className="mainnav-user" title={user.meta}>
+            {/* Дээд хэсэг: хэрэглэгч, сэдэв солих, гарах / нэвтрэх */}
+            <div className="sidenav-tools">
+              {user ? (
+                <div className="sidenav-user" title={user.meta}>
                   <IconUser size={18} />
-                  <span className="hidden sm:inline">{user.short}</span>
+                  <span>{user.short}</span>
                 </div>
+              ) : (
+                // Энгийн <a>: /auth/login нь cookie тавьдаг route handler тул <Link>-ийн
+                // prefetch нэвтрэлтийн state-ийг дарж алдаа гаргана.
+                <a href="/auth/login" className="sidenav-login">
+                  Нэвтрэх
+                </a>
+              )}
+
+              <button
+                className="sidenav-icon"
+                onClick={toggleTheme}
+                aria-label="Гэрэлт / харанхуй горим солих"
+                title="Гэрэлт / харанхуй горим солих"
+              >
+                <span className="only-light"><IconMoon size={20} /></span>
+                <span className="only-dark"><IconSun size={20} /></span>
+              </button>
+
+              {user && (
                 <form action={logout}>
-                  <button className="mainnav-icon" type="submit" title="Гарах" aria-label="Гарах">
+                  <button className="sidenav-icon" type="submit" title="Гарах" aria-label="Гарах">
                     <IconLogout size={20} />
                   </button>
                 </form>
-              </>
-            ) : (
-              // Энгийн <a>: /auth/login нь cookie тавьдаг route handler тул <Link>-ийн
-              // prefetch нэвтрэлтийн state-ийг дарж алдаа гаргана.
-              <a href="/auth/login" className="mainnav-login">
-                Нэвтрэх
-              </a>
-            )}
-          </div>
-        </div>
-      </nav>
+              )}
+            </div>
 
-      {/* ── Үндсэн хэсэг ── */}
-      <main id="main" tabIndex={-1} className="flex-1 px-4 sm:px-8 py-6 sm:py-7 outline-none">
-        <div className="mx-auto max-w-[1180px]">
-          {/* Хуудасны гарчиг + огноо */}
-          <div className="page-head">
-            <h1 className="text-[19px] font-semibold">{titleFor(path)}</h1>
-            <span className="page-stat page-date">
-              <IconCalendar size={15} />
-              {today}
-            </span>
-          </div>
+            <ul id="sidenav-list" className="sidenav-list" data-open={mobileOpen}>
+              {entries.map((e) => {
+                if (e.kind === "link") {
+                  return (
+                    <li key={e.key}>
+                      <Link
+                        href={e.leaf.href}
+                        className="sidenav-item"
+                        data-active={leafActive(path, e.leaf.href)}
+                        aria-current={leafActive(path, e.leaf.href) ? "page" : undefined}
+                        onClick={closeAll}
+                      >
+                        <span className="sidenav-label">{e.label}</span>
+                        {!!e.leaf.count && <span className="nav-count">{e.leaf.count}</span>}
+                      </Link>
+                    </li>
+                  );
+                }
 
-          {children}
-        </div>
-      </main>
+                const hasActive = e.children.some((c) => leafActive(path, c.href));
+                const isOpen = groupOpen[e.key] ?? hasActive;
+                const sum = e.children.reduce((a, c) => a + (c.count ?? 0), 0);
+
+                return (
+                  <li key={e.key}>
+                    <button
+                      type="button"
+                      className="sidenav-item"
+                      data-active={hasActive && !isOpen}
+                      aria-expanded={isOpen}
+                      aria-controls={`sidenav-sub-${e.key}`}
+                      onClick={() => setGroupOpen((g) => ({ ...g, [e.key]: !isOpen }))}
+                    >
+                      <span className="sidenav-label">{e.label}</span>
+                      {sum > 0 && !isOpen && <span className="nav-count">{sum}</span>}
+                      <IconChevronDown className="sidenav-caret" size={14} />
+                    </button>
+
+                    {isOpen && (
+                      <div id={`sidenav-sub-${e.key}`} className="sidenav-sub">
+                        {e.children.map((c) => (
+                          <Link
+                            key={c.href}
+                            href={c.href}
+                            className="sidenav-sub-item"
+                            data-active={leafActive(path, c.href)}
+                            aria-current={leafActive(path, c.href) ? "page" : undefined}
+                            onClick={closeAll}
+                          >
+                            <span>{c.label}</span>
+                            {!!c.count && <span className="nav-count">{c.count}</span>}
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+
+          </div>
+        </nav>
+
+        {/* ── Үндсэн хэсэг ── */}
+        <main id="main" tabIndex={-1} className="shell-main px-4 sm:px-8 py-6 sm:py-7 outline-none">
+          <div className="mx-auto max-w-[1180px]">
+            {/* Хуудасны гарчиг + огноо */}
+            <div className="page-head">
+              <h1 className="text-[19px] font-semibold">{titleFor(path)}</h1>
+              <span className="page-stat page-date">
+                <IconCalendar size={15} />
+                {today}
+              </span>
+            </div>
+
+            {children}
+          </div>
+        </main>
+      </div>
 
       <Footer note={isOfficer ? "удирдлагын эрхээр нэвтэрсэн" : undefined} />
     </div>
