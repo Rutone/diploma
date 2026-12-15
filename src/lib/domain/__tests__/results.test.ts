@@ -150,24 +150,28 @@ describe("Хэрэгжилтийн мэдээ", () => {
 });
 
 describe("Үр дүнгийн хуудас", () => {
-  it("зөвхөн албан хариу гарсан санаачилгыг тоолж, шүүлтүүрээр ялгана", async () => {
+  it("дууссан санаачилгыг (хариу гарсан, босго хүрээгүй) тоолж, шүүлтүүрээр ялгана", async () => {
     const waiting = await reached(); // хариу хүлээж буй — үр дүнд орохгүй
+    // Босго хүрээгүй — «Хэрэгжээгүй»-д харагдана.
+    const lapsed = await reached();
+    await prisma.initiative.update({ where: { id: lapsed }, data: { status: "EXPIRED", thresholdAt: null, closedAt: new Date() } });
     const all = await resultsOverview("all");
-    expect(all.stats.all).toBeGreaterThanOrEqual(7);
-    expect(all.items.every((i) => i.status === "ANSWERED")).toBe(true);
+    expect(all.stats.all).toBeGreaterThanOrEqual(8);
+    expect(all.items.every((i) => i.status === "ANSWERED" || i.status === "EXPIRED")).toBe(true);
     expect(all.items.some((i) => i.id === waiting)).toBe(false);
     expect(all.stats.waiting).toBeGreaterThanOrEqual(1);
     expect(all.stats.done).toBeGreaterThanOrEqual(1);
     const done = await resultsOverview("done");
     expect(done.items.every((i) => i.implStage === "DONE")).toBe(true);
-    const answered = await resultsOverview("answered");
-    expect(answered.items.every((i) => i.status === "ANSWERED" && i.implStage === null)).toBe(true);
+    const failed = await resultsOverview("failed");
+    expect(failed.items.every((i) => i.status === "EXPIRED" || (i.status === "ANSWERED" && i.implStage === null))).toBe(true);
+    expect(failed.items.some((i) => i.id === lapsed)).toBe(true);
     // Хуудасны 4 тоо нь шүүлтүүр бүрийн жагсаалттай таарна.
     const progress = await resultsOverview("progress");
     expect(all.stats.all).toBe(all.items.length);
     expect(all.stats.done).toBe(done.items.length);
     expect(all.stats.progress).toBe(progress.items.length);
-    expect(all.stats.explained).toBe(answered.items.length);
+    expect(all.stats.failed).toBe(failed.items.length);
   });
 
   it("товлосон хугацаа өнгөрсөн ч дуусаагүйг илрүүлнэ", () => {

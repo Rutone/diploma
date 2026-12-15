@@ -16,14 +16,18 @@ const FILTERS: { key: ResultFilter; label: string }[] = [
   { key: "all", label: "Бүгд" },
   { key: "done", label: "Хэрэгжсэн" },
   { key: "progress", label: "Хэрэгжиж буй" },
-  { key: "answered", label: "Тайлбар, татгалзсан" },
+  { key: "failed", label: "Хэрэгжээгүй" },
 ];
+
+/** Хуучин холбоос: «Тайлбар, татгалзсан» шүүлтүүр «Хэрэгжээгүй»-д багтсан. */
+const ALIASES: Record<string, ResultFilter> = { answered: "failed", expired: "failed" };
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n).trimEnd()}…` : s);
 
 /**
  * «Үр дүн» — албан хариу гарсан санаачилга бүрт сургууль юу гэж хариулж, юу
- * хэрэгжүүлснийг нэг дор. Явагдаж буй санаачилга нүүр хуудсанд байна. Оюутнууд дуу хоолой нь үр дүнд хүрч байгааг
+ * хэрэгжүүлснийг, мөн босгод хүрээгүйг нэг дор. Явагдаж буй санаачилга нүүр
+ * хуудсанд байна. Оюутнууд дуу хоолой нь үр дүнд хүрч байгааг
  * харснаар дараагийн санаачилгад итгэлтэй оролцоно.
  */
 export default async function ResultsPage({
@@ -32,7 +36,7 @@ export default async function ResultsPage({
   searchParams: Promise<{ f?: string }>;
 }) {
   const asked = (await searchParams).f;
-  const f = FILTERS.find((x) => x.key === asked)?.key ?? "all";
+  const f = FILTERS.find((x) => x.key === asked)?.key ?? (asked ? ALIASES[asked] : undefined) ?? "all";
   const { items, stats } = await resultsOverview(f);
 
   return (
@@ -44,7 +48,7 @@ export default async function ResultsPage({
         <StatTile label="Бүгд" value={stats.all} tone="blue" />
         <StatTile label="Хэрэгжсэн" value={stats.done} tone="green" />
         <StatTile label="Хэрэгжиж буй" value={stats.progress} tone="amber" />
-        <StatTile label="Тайлбар, татгалзсан" value={stats.explained} />
+        <StatTile label="Хэрэгжээгүй" value={stats.failed} />
       </div>
 
       {stats.waiting > 0 && (
@@ -86,11 +90,14 @@ export default async function ResultsPage({
             const update = i.updates[0];
             const outcome = answer ? RESPONSE_OUTCOMES[answer.outcome] : null;
             const missed = scheduleMissed(i);
+            const expired = i.status === "EXPIRED";
             return (
               <article key={i.id} className="card p-4 sm:p-5 result-card">
                 <div className="flex flex-wrap items-center gap-2">
                   {i.implStage ? (
                     <ImplBadge stage={i.implStage} />
+                  ) : expired ? (
+                    <Badge tone="gray">Босго хүрээгүй</Badge>
                   ) : (
                     outcome && <Badge tone={outcome.tone}>{outcome.label}</Badge>
                   )}
@@ -104,6 +111,15 @@ export default async function ResultsPage({
                     {i.title}
                   </Link>
                 </h3>
+
+                {expired && (
+                  <p className="text-[14px] text-ink3">
+                    Цуглуулах хугацаанд {fmtNum(i.supportCount)} / {fmtNum(i.threshold)} дэмжлэг авч
+                    {i.threshold > 0 && <> ({Math.round((i.supportCount / i.threshold) * 100)}%)</>}, босгод хүрээгүй тул
+                    нэгжид шилжээгүй
+                    {i.closedAt && <> · {fmtDate(i.closedAt.toISOString())}</>}.
+                  </p>
+                )}
 
                 {answer && (
                   <div className="result-answer" data-tone={outcome?.tone}>
