@@ -3,12 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { logout } from "@/app/actions";
 import Footer from "./footer";
 import {
+  IconHome, IconFlag, IconBulb, IconMegaphone, IconBook, IconShield,
   IconMenu, IconClose, IconMoon, IconSun, IconUser, IconCalendar,
-  IconLogout, IconChevronDown,
+  IconLogout, IconChevronDown, IconArrowRight, IconLayers,
 } from "./icons";
 import type { Role } from "@/lib/prisma";
 
@@ -48,14 +49,14 @@ function titleFor(path: string) {
 }
 
 /* ── Цэсний бүтэц ────────────────────────────────────────────────────
-   Цагаан толгойн доор зүүн талд хар хөх босоо цэс: том үсэгтэй
-   холбоосууд, сумтай бүлэг нь доороо дэлгэгдэнэ. Идэвхтэй мөрийн зүүн
-   талд шар зураас. Гар утсан дээр дээд мөрөнд "Цэс" товчоор нээгдэнэ.  */
+   Оюутны порталын (student.must.edu.mn) зүүн цэс шиг: цагаан самбарын
+   дээд хэсэгт сургуулийн лого, доор нь дүрстэй мөрүүд ба сумтай бүлгүүд
+   (дотроо цэгтэй дэд мөрүүд). Самбарыг хураахад зөвхөн дүрс үлдэнэ.   */
 
 type NavLeaf = { href: string; label: string; count?: number };
 type NavEntry =
-  | { kind: "link"; key: string; label: string; leaf: NavLeaf }
-  | { kind: "group"; key: string; label: string; children: NavLeaf[] };
+  | { kind: "link"; key: string; label: string; icon: ReactNode; leaf: NavLeaf }
+  | { kind: "group"; key: string; label: string; icon: ReactNode; children: NavLeaf[] };
 
 /** Дэд мөр идэвхтэй эсэх. `/requests` нь `/requests/new`-ийг агуулдаг тул тусгайлна. */
 function leafActive(path: string, href: string): boolean {
@@ -68,34 +69,43 @@ function leafActive(path: string, href: string): boolean {
 export default function Shell({
   user,
   today,
+  term,
   children,
 }: {
   user: ShellUser;
   today: string;
+  /** Хичээлийн жил, улирал — «2026-2027 Намар». */
+  term: string;
   children: React.ReactNode;
 }) {
   const path = usePathname();
-  /** Гар утсан дээрх цэс нээлттэй эсэх. */
-  const [mobileOpen, setMobileOpen] = useState(false);
-  /**
-   * Хэрэглэгчийн гараар нээсэн/хаасан бүлгүүд. Тохируулаагүй бүлэг нь
-   * идэвхтэй хуудсаа агуулж байвал нээлттэй харагдана.
-   */
-  const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({});
+  /** Гар утсан дээр зүүн цэс (хөшиг) нээлттэй эсэх. */
+  const [open, setOpen] = useState(false);
+  /** Хэрэглэгчийн гараар нээсэн/хаасан бүлгүүд. Тохируулаагүй бол идэвхтэй дэд мөртэй бүлэг нээлттэй. */
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  /** Толгойн хэрэглэгчийн цэс нээлттэй эсэх. */
+  const [userMenu, setUserMenu] = useState(false);
+  const userRef = useRef<HTMLDivElement>(null);
 
-  // Гар утсан дээр Esc дарахад цэсийг хаана.
+  // Esc: гар утасны цэс болон хэрэглэгчийн цэсийг хаана. Гадна дарахад хэрэглэгчийн цэс хаагдана.
   useEffect(() => {
-    if (!mobileOpen) return;
+    if (!open && !userMenu) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setMobileOpen(false);
+      if (e.key === "Escape") {
+        setOpen(false);
+        setUserMenu(false);
+      }
+    }
+    function onDown(e: PointerEvent) {
+      if (userRef.current && !userRef.current.contains(e.target as Node)) setUserMenu(false);
     }
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [mobileOpen]);
-
-  function closeAll() {
-    setMobileOpen(false);
-  }
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
+  }, [open, userMenu]);
 
   /**
    * Сэдвийг React-ийн төлөвт хадгалахгүй — DOM дээрх data-theme нь цорын
@@ -117,6 +127,35 @@ export default function Shell({
     }
   }
 
+  /**
+   * Зүүн цэсийг хураах / задлах. Сэдвийн товчтой ижил зарчмаар DOM дээрх
+   * data-sidebar нь цорын ганц эх сурвалж (layout.tsx-ийн BOOT_SCRIPT
+   * ачаалахад сэргээнэ).
+   */
+  function toggleSidebar() {
+    const root = document.documentElement;
+    const collapse = root.getAttribute("data-sidebar") !== "collapsed";
+    if (collapse) root.setAttribute("data-sidebar", "collapsed");
+    else root.removeAttribute("data-sidebar");
+    try {
+      if (collapse) localStorage.setItem("sidebar", "collapsed");
+      else localStorage.removeItem("sidebar");
+    } catch {
+      /* хувийн горимд хадгалагдахгүй байж болно */
+    }
+  }
+
+  /** Бүлгийг дарахад: хураасан үед эхлээд цэсийг задлаад бүлгийг нээнэ. */
+  function onGroupClick(key: string, isOpen: boolean) {
+    const collapsed = document.documentElement.getAttribute("data-sidebar") === "collapsed";
+    if (collapsed && window.matchMedia("(min-width: 1024px)").matches) {
+      toggleSidebar();
+      setToggled((t) => ({ ...t, [key]: true }));
+    } else {
+      setToggled((t) => ({ ...t, [key]: !isOpen }));
+    }
+  }
+
   const isOfficer = user && user.role !== "MEMBER";
 
   const manage: NavLeaf[] = [
@@ -131,15 +170,16 @@ export default function Shell({
   ];
 
   const entries: NavEntry[] = [
-    { kind: "link", key: "home", label: "Нүүр", leaf: { href: "/", label: "Нүүр" } },
+    { kind: "link", key: "home", label: "Нүүр", icon: <IconHome size={20} />, leaf: { href: "/", label: "Нүүр" } },
     // Дэмжсэн санаачилга юу болсныг хэн ч (нэвтрээгүй ч) харна — итгэлийн үндэс.
-    { kind: "link", key: "results", label: "Үр дүн", leaf: { href: "/results", label: "Үр дүн" } },
+    { kind: "link", key: "results", label: "Үр дүн", icon: <IconFlag size={20} />, leaf: { href: "/results", label: "Үр дүн" } },
     ...(user
       ? [
           {
             kind: "group" as const,
             key: "participate",
             label: "Оролцоо",
+            icon: <IconBulb size={20} />,
             children: [
               { href: "/initiatives/new", label: "Санаачилга дэвшүүлэх" },
               { href: "/requests/new", label: "Санал, гомдол илгээх" },
@@ -150,6 +190,7 @@ export default function Shell({
             kind: "link" as const,
             key: "notifications",
             label: "Мэдэгдэл",
+            icon: <IconMegaphone size={20} />,
             leaf: { href: "/notifications", label: "Мэдэгдэл", count: user.unread },
           },
         ]
@@ -158,174 +199,247 @@ export default function Shell({
       kind: "group",
       key: "info",
       label: "Мэдээлэл",
+      icon: <IconBook size={20} />,
       children: [
         { href: "/stats", label: "Нээлттэй статистик" },
         { href: "/policy", label: "Журам, бодлого" },
       ],
     },
     ...(manage.length
-      ? [{ kind: "group" as const, key: "manage", label: "Удирдлага", children: manage }]
+      ? [{ kind: "group" as const, key: "manage", label: "Удирдлага", icon: <IconShield size={20} />, children: manage }]
       : []),
   ];
 
+  const close = () => setOpen(false);
+
   return (
     <div className="shell">
-      {/* ── Толгой: лого + системийн нэр ── */}
       {/* Гарын товчлуураар ашиглагчид цэсийг алгасаж шууд агуулга руу очно (WCAG 2.4.1). */}
       <a href="#main" className="skip-link">
         Агуулга руу шилжих
       </a>
-      <header className="site-head">
-        <div className="site-wrap site-head-row">
-          <Link href="/" className="head-logo" aria-label="ШУТИС — нүүр хуудас руу очих" title="Нүүр хуудас">
+
+      {/* Гар утсан дээр цэс нээлттэй үед ард нь бараан хөшиг */}
+      {open && <div className="side-overlay" onClick={close} aria-hidden />}
+
+      {/* ── Зүүн цэс ── */}
+      <aside className="sidebar" data-open={open} aria-label="Үндсэн цэс">
+        <div className="side-head">
+          {/* Сургуулийн лого — дарвал нүүр хуудас руу. Хураасан цэсэнд зөвхөн сүлд. */}
+          <Link
+            href="/"
+            className="side-logo"
+            aria-label="ШУТИС — нүүр хуудас руу очих"
+            title="Нүүр хуудас"
+            onClick={close}
+          >
             <Image
               src="/logo-must.webp"
               alt="ШУТИС — Монгол Улсын Шинжлэх Ухаан Технологийн Их Сургууль"
               width={800}
               height={140}
+              className="logo-full"
+              priority
+              unoptimized
+            />
+            <Image
+              src="/logo-must-mark.webp"
+              alt=""
+              width={73}
+              height={136}
+              className="logo-mark"
               priority
               unoptimized
             />
           </Link>
 
-          <div className="head-title">
-            <span className="head-title-main">санал, санаачилгын</span>{" "}
-            <span className="head-title-sub">цахим платформ</span>
-          </div>
+          <button type="button" className="side-close" onClick={close} aria-label="Цэсийг хаах">
+            <IconClose size={20} />
+          </button>
         </div>
-      </header>
 
-      <div className="shell-body">
-        {/* ── Зүүн талын хар хөх цэс ── */}
-        <nav className="sidenav" aria-label="Үндсэн цэс">
-          <div className="sidenav-inner">
-            <button
-              type="button"
-              className="sidenav-burger"
-              onClick={() => setMobileOpen((o) => !o)}
-              aria-expanded={mobileOpen}
-              aria-controls="sidenav-list"
-              aria-label={mobileOpen ? "Цэсийг хаах" : "Цэс нээх"}
-            >
-              {mobileOpen ? <IconClose size={22} /> : <IconMenu size={22} />}
-              <span>Цэс</span>
-            </button>
+        <nav className="side-nav">
+          {entries.map((e) => {
+            if (e.kind === "link") {
+              const active = leafActive(path, e.leaf.href);
+              return (
+                <Link
+                  key={e.key}
+                  href={e.leaf.href}
+                  className="nav-item"
+                  data-active={active}
+                  aria-current={active ? "page" : undefined}
+                  onClick={close}
+                  title={e.label}
+                >
+                  <span className="nav-icon">{e.icon}</span>
+                  <span className="side-label">{e.label}</span>
+                  {!!e.leaf.count && <span className="nav-count">{e.leaf.count}</span>}
+                </Link>
+              );
+            }
 
-            {/* Дээд хэсэг: хэрэглэгч, сэдэв солих, гарах / нэвтрэх */}
-            <div className="sidenav-tools">
-              {user ? (
-                <div className="sidenav-user" title={user.meta}>
-                  <IconUser size={18} />
-                  <span>{user.short}</span>
-                </div>
-              ) : (
-                // Энгийн <a>: /auth/login нь cookie тавьдаг route handler тул <Link>-ийн
-                // prefetch нэвтрэлтийн state-ийг дарж алдаа гаргана.
-                <a href="/auth/login" className="sidenav-login">
-                  Нэвтрэх
-                </a>
-              )}
+            const hasActive = e.children.some((c) => leafActive(path, c.href));
+            const isOpen = toggled[e.key] ?? hasActive;
+            const sum = e.children.reduce((a, c) => a + (c.count ?? 0), 0);
 
-              <button
-                className="sidenav-icon"
-                onClick={toggleTheme}
-                aria-label="Гэрэлт / харанхуй горим солих"
-                title="Гэрэлт / харанхуй горим солих"
-              >
-                <span className="only-light"><IconMoon size={20} /></span>
-                <span className="only-dark"><IconSun size={20} /></span>
-              </button>
+            return (
+              <div key={e.key}>
+                <button
+                  type="button"
+                  className="nav-item"
+                  data-here={hasActive}
+                  aria-expanded={isOpen}
+                  aria-controls={`nav-sub-${e.key}`}
+                  onClick={() => onGroupClick(e.key, isOpen)}
+                  title={e.label}
+                >
+                  <span className="nav-icon">{e.icon}</span>
+                  <span className="side-label">{e.label}</span>
+                  {sum > 0 && <span className="nav-count nav-count-group">{sum}</span>}
+                  <IconChevronDown className="nav-chevron" size={14} />
+                </button>
 
-              {user && (
-                <form action={logout}>
-                  <button className="sidenav-icon" type="submit" title="Гарах" aria-label="Гарах">
-                    <IconLogout size={20} />
-                  </button>
-                </form>
-              )}
-            </div>
-
-            <ul id="sidenav-list" className="sidenav-list" data-open={mobileOpen}>
-              {entries.map((e) => {
-                if (e.kind === "link") {
-                  return (
-                    <li key={e.key}>
-                      <Link
-                        href={e.leaf.href}
-                        className="sidenav-item"
-                        data-active={leafActive(path, e.leaf.href)}
-                        aria-current={leafActive(path, e.leaf.href) ? "page" : undefined}
-                        onClick={closeAll}
-                      >
-                        <span className="sidenav-label">{e.label}</span>
-                        {!!e.leaf.count && <span className="nav-count">{e.leaf.count}</span>}
-                      </Link>
-                    </li>
-                  );
-                }
-
-                const hasActive = e.children.some((c) => leafActive(path, c.href));
-                const isOpen = groupOpen[e.key] ?? hasActive;
-                const sum = e.children.reduce((a, c) => a + (c.count ?? 0), 0);
-
-                return (
-                  <li key={e.key}>
-                    <button
-                      type="button"
-                      className="sidenav-item"
-                      data-active={hasActive && !isOpen}
-                      aria-expanded={isOpen}
-                      aria-controls={`sidenav-sub-${e.key}`}
-                      onClick={() => setGroupOpen((g) => ({ ...g, [e.key]: !isOpen }))}
-                    >
-                      <span className="sidenav-label">{e.label}</span>
-                      {sum > 0 && !isOpen && <span className="nav-count">{sum}</span>}
-                      <IconChevronDown className="sidenav-caret" size={14} />
-                    </button>
-
-                    {isOpen && (
-                      <div id={`sidenav-sub-${e.key}`} className="sidenav-sub">
-                        {e.children.map((c) => (
-                          <Link
-                            key={c.href}
-                            href={c.href}
-                            className="sidenav-sub-item"
-                            data-active={leafActive(path, c.href)}
-                            aria-current={leafActive(path, c.href) ? "page" : undefined}
-                            onClick={closeAll}
-                          >
-                            <span>{c.label}</span>
-                            {!!c.count && <span className="nav-count">{c.count}</span>}
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-
-          </div>
+                {isOpen && (
+                  <div id={`nav-sub-${e.key}`} className="nav-sub">
+                    {e.children.map((c) => {
+                      const active = leafActive(path, c.href);
+                      return (
+                        <Link
+                          key={c.href}
+                          href={c.href}
+                          className="nav-sub-item"
+                          data-active={active}
+                          aria-current={active ? "page" : undefined}
+                          onClick={close}
+                        >
+                          <span className="nav-bullet" aria-hidden />
+                          <span className="flex-1">{c.label}</span>
+                          {!!c.count && <span className="nav-count">{c.count}</span>}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </nav>
 
-        {/* ── Үндсэн хэсэг ── */}
-        <main id="main" tabIndex={-1} className="shell-main px-4 sm:px-8 py-6 sm:py-7 outline-none">
-          <div className="mx-auto max-w-[1180px]">
-            {/* Хуудасны гарчиг + огноо */}
-            <div className="page-head">
-              <h1 className="text-[19px] font-semibold">{titleFor(path)}</h1>
-              <span className="page-stat page-date">
-                <IconCalendar size={15} />
-                {today}
-              </span>
+        {/* Порталын доод мөрүүд шиг («2026-2027 Намар / Хичээлийн жил») */}
+        <div className="side-foot">
+          <div className="side-tile" title="Санал, санаачилгын цахим платформ">
+            <span className="tile-icon">
+              <IconLayers size={20} />
+            </span>
+            <div className="side-label leading-tight min-w-0">
+              <div className="tile-main">Санал, санаачилга</div>
+              <div className="tile-sub">Цахим платформ</div>
             </div>
-
-            {children}
           </div>
-        </main>
-      </div>
+          <div className="side-tile" title={`${term} — хичээлийн жил`}>
+            <span className="tile-icon">
+              <IconCalendar size={20} />
+            </span>
+            <div className="side-label leading-tight min-w-0">
+              <div className="tile-main">{term}</div>
+              <div className="tile-sub">Хичээлийн жил</div>
+            </div>
+          </div>
+        </div>
+      </aside>
 
-      <Footer note={isOfficer ? "удирдлагын эрхээр нэвтэрсэн" : undefined} />
+      {/* Хураах товч нь aside-ийн ГАДНА (aside нь overflow-тай тул ирмэгээс гарсан хэсгийг таслана). */}
+      <button
+        type="button"
+        className="side-toggle"
+        onClick={toggleSidebar}
+        aria-label="Зүүн цэсийг хураах / задлах"
+        title="Зүүн цэсийг хураах / задлах"
+      >
+        <IconArrowRight size={14} />
+      </button>
+
+      {/* ── Баруун тал: толгой, гарчиг, агуулга, хөл ── */}
+      <div className="shell-main">
+        <header className="topbar">
+          <button type="button" className="hdr-btn topbar-burger" onClick={() => setOpen(true)} aria-label="Цэс нээх">
+            <IconMenu size={24} />
+          </button>
+          <Link href="/" className="topbar-logo" aria-label="ШУТИС — нүүр хуудас руу очих">
+            <Image src="/logo-must-mark.webp" alt="" width={73} height={136} unoptimized />
+          </Link>
+
+          <div className="topbar-tools">
+            <button
+              type="button"
+              className="hdr-btn"
+              onClick={toggleTheme}
+              aria-label="Гэрэлт / харанхуй горим солих"
+              title="Гэрэлт / харанхуй горим солих"
+            >
+              <span className="only-light"><IconMoon size={26} /></span>
+              <span className="only-dark"><IconSun size={26} /></span>
+            </button>
+
+            {user ? (
+              <div className="user-menu" ref={userRef}>
+                <button
+                  type="button"
+                  className="user-chip"
+                  onClick={() => setUserMenu((o) => !o)}
+                  aria-expanded={userMenu}
+                  aria-haspopup="menu"
+                  aria-label={`${user.short} — хэрэглэгчийн цэс`}
+                  title={user.name}
+                >
+                  <IconUser size={22} />
+                </button>
+                {userMenu && (
+                  <div className="user-drop" role="menu">
+                    <div className="user-drop-head">
+                      <span className="user-avatar" aria-hidden>
+                        <IconUser size={22} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="user-drop-name">{user.name}</div>
+                        <div className="user-drop-meta">{user.meta}</div>
+                      </div>
+                    </div>
+                    <form action={logout}>
+                      <button type="submit" className="user-drop-item" role="menuitem">
+                        <IconLogout size={18} />
+                        Гарах
+                      </button>
+                    </form>
+                  </div>
+                )}
+              </div>
+            ) : (
+              // Энгийн <a>: /auth/login нь cookie тавьдаг route handler тул <Link>-ийн
+              // prefetch нэвтрэлтийн state-ийг дарж алдаа гаргана.
+              <a href="/auth/login" className="btn btn-primary btn-sm">
+                Нэвтрэх
+              </a>
+            )}
+          </div>
+        </header>
+
+        {/* Хуудасны гарчиг + огноо — порталын цагаан toolbar шиг */}
+        <div className="toolbar">
+          <h1 className="toolbar-title">{titleFor(path)}</h1>
+          <span className="toolbar-date">
+            <IconCalendar size={15} />
+            {today}
+          </span>
+        </div>
+
+        <main id="main" tabIndex={-1} className="shell-content outline-none">
+          <div className="mx-auto max-w-[1180px]">{children}</div>
+        </main>
+
+        <Footer note={isOfficer ? "удирдлагын эрхээр нэвтэрсэн" : undefined} />
+      </div>
     </div>
   );
 }

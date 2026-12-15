@@ -4,7 +4,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { prisma } from "@/lib/prisma";
 import { currentUser, userMeta } from "@/lib/auth/session";
-import { shortName, fmtLongDate } from "@/lib/format";
+import { shortName, fmtLongDate, fmtTerm } from "@/lib/format";
 import Shell, { type ShellUser } from "@/components/shell";
 import { ConsentGate } from "@/components/consent";
 import { MEMBER_TYPES, ROLES } from "@/lib/labels";
@@ -52,6 +52,7 @@ const BOOT_SCRIPT = `(function(){try{
 var r=document.documentElement;
 var t=localStorage.getItem('theme');
 if(t==='dark'||t==='light'){r.setAttribute('data-theme',t);}
+if(localStorage.getItem('sidebar')==='collapsed'){r.setAttribute('data-sidebar','collapsed');}
 }catch(e){}})();`;
 
 export default async function RootLayout({
@@ -104,7 +105,7 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
       </head>
       <body>
-        <Shell user={user} today={fmtLongDate()}>
+        <Shell user={user} today={fmtLongDate()} term={fmtTerm()}>
           <ConsentGate needed={Boolean(u && !u.consentAt)}>{children}</ConsentGate>
         </Shell>
       </body>

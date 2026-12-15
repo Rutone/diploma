@@ -110,6 +110,19 @@ const MN_WEEKDAYS = [
 ];
 
 /** "2026 оны есдүгээр сарын 13, Ням гараг" — порталын толгойн огнооны хэлбэр */
+/**
+ * Хичээлийн жил, улирал — оюутны порталын хажуугийн цэсний доод мөр шиг
+ * («2026-2027 Намар»). 9–1 сар намар, 2–6 сар хавар, 7–8 сар зун.
+ */
+export function fmtTerm(at: Date = new Date()) {
+  const d = ub(at);
+  const m = d.getUTCMonth() + 1;
+  const y = d.getUTCFullYear();
+  const start = m >= 9 ? y : y - 1;
+  const season = m >= 9 || m === 1 ? "Намар" : m <= 6 ? "Хавар" : "Зун";
+  return `${start}-${start + 1} ${season}`;
+}
+
 export function fmtLongDate(at: Date = new Date()) {
   const d = ub(at);
   return `${d.getUTCFullYear()} оны ${MN_MONTH_WORDS[d.getUTCMonth()]} сарын ${d.getUTCDate()}, ${MN_WEEKDAYS[d.getUTCDay()]}`;
