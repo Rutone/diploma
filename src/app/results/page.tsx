@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { resultsOverview, scheduleMissed, type ResultFilter } from "@/lib/domain/results";
 import { RESPONSE_OUTCOMES } from "@/lib/labels";
-import { Badge, Empty, ImplBadge, InitiativeBadge, StatTile } from "@/components/ui";
+import { Badge, Empty, ImplBadge, StatTile } from "@/components/ui";
 import { fmtDate, fmtNum } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -22,8 +22,8 @@ const FILTERS: { key: ResultFilter; label: string }[] = [
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n).trimEnd()}…` : s);
 
 /**
- * «Үр дүн» — босго давсан санаачилга бүрт сургууль юу гэж хариулж, юу
- * хэрэгжүүлснийг нэг дор. Оюутнууд дуу хоолой нь үр дүнд хүрч байгааг
+ * «Үр дүн» — албан хариу гарсан санаачилга бүрт сургууль юу гэж хариулж, юу
+ * хэрэгжүүлснийг нэг дор. Явагдаж буй санаачилга нүүр хуудсанд байна. Оюутнууд дуу хоолой нь үр дүнд хүрч байгааг
  * харснаар дараагийн санаачилгад итгэлтэй оролцоно.
  */
 export default async function ResultsPage({
@@ -41,7 +41,7 @@ export default async function ResultsPage({
 
       {/* Доорх шүүлтүүр бүрт хэдэн санаачилга байгааг харуулна. */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <StatTile label="Бүгд" value={stats.reached} tone="blue" />
+        <StatTile label="Бүгд" value={stats.all} tone="blue" />
         <StatTile label="Хэрэгжсэн" value={stats.done} tone="green" />
         <StatTile label="Хэрэгжиж буй" value={stats.progress} tone="amber" />
         <StatTile label="Тайлбар, татгалзсан" value={stats.explained} />
@@ -49,8 +49,8 @@ export default async function ResultsPage({
 
       {stats.waiting > 0 && (
         <p className="text-[13.5px] text-ink3">
-          Өөр {fmtNum(stats.waiting)} санаачилга нэгжийн албан хариуг хүлээж байна —{" "}
-          <Link href="/?tab=threshold" className="link">
+          Өөр {fmtNum(stats.waiting)} санаачилга босго давж, нэгжийн албан хариуг хүлээж байна —{" "}
+          <Link href="/?tab=waiting" className="link">
             харах
           </Link>
           .
@@ -91,10 +91,8 @@ export default async function ResultsPage({
                 <div className="flex flex-wrap items-center gap-2">
                   {i.implStage ? (
                     <ImplBadge stage={i.implStage} />
-                  ) : outcome ? (
-                    <Badge tone={outcome.tone}>{outcome.label}</Badge>
                   ) : (
-                    <InitiativeBadge status={i.status} />
+                    outcome && <Badge tone={outcome.tone}>{outcome.label}</Badge>
                   )}
                   <span className="text-[13px] text-ink3">{i.category.name}</span>
                   <span className="text-[13px] text-ink3">· {fmtNum(i.supportCount)} дэмжлэг</span>
@@ -107,17 +105,13 @@ export default async function ResultsPage({
                   </Link>
                 </h3>
 
-                {answer ? (
+                {answer && (
                   <div className="result-answer" data-tone={outcome?.tone}>
                     <div className="text-[12.5px] text-ink3 mb-0.5">
                       Албан хариу · {i.unit?.name ?? "Хариуцсан нэгж"} · {fmtDate(answer.createdAt.toISOString())}
                     </div>
                     {clip(answer.body, 280)}
                   </div>
-                ) : (
-                  <p className="text-[14px] text-ink3">
-                    {i.unit?.name ?? "Хариуцсан нэгж"}-ийн албан хариуг хүлээж байна.
-                  </p>
                 )}
 
                 {update && (

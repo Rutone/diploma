@@ -262,9 +262,12 @@ export const RATINGS = [
 ] as const;
 
 /** Нийтэд харагдах төлөвүүд — шүүлтүүрийн бүлэг. */
+/**
+ * Нүүр хуудас — явагдаж буй санаачилга. Албан хариу гарсан санаачилга
+ * зөвхөн «Үр дүн» хуудсанд харагдана.
+ */
 export const INITIATIVE_TABS = [
   { key: "collecting", label: "Дэмжлэг цуглуулж буй", statuses: ["COLLECTING", "PAUSED"] },
-  { key: "threshold", label: "Босго давсан", statuses: ["THRESHOLD_MET", "OVERDUE"] },
-  { key: "answered", label: "Хариулсан", statuses: ["ANSWERED"] },
-  { key: "closed", label: "Хаагдсан", statuses: ["EXPIRED", "ARCHIVED"] },
+  { key: "waiting", label: "Хариу хүлээж буй", statuses: ["THRESHOLD_MET", "OVERDUE"] },
+  { key: "expired", label: "Босго хүрээгүй", statuses: ["EXPIRED"] },
 ] satisfies { key: string; label: string; statuses: InitiativeStatus[] }[];

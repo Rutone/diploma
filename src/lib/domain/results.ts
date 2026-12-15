@@ -92,46 +92,41 @@ export type ResultCard = Prisma.InitiativeGetPayload<{ include: typeof resultInc
 export type ResultFilter = "all" | "done" | "progress" | "answered";
 
 /**
- * Босго давсан бүх санаачилгын үр дүн. Хариу хүлээгдэж буй
- * (хугацаа хэтэрсэн ч) санаачилгууд ч харагдана — ил тод байдал.
+ * Албан хариу гарсан санаачилгын үр дүн: хэрэгжсэн, хэрэгжиж буй, тайлбар
+ * эсвэл татгалзсан. Хариу хүлээж буй санаачилга нүүр хуудсанд харагдана.
  */
 export async function resultsOverview(filter: ResultFilter = "all") {
-  const reached: Prisma.InitiativeWhereInput = { thresholdAt: { not: null }, status: { not: "HIDDEN" } };
-  const where: Prisma.InitiativeWhereInput =
-    filter === "done"
-      ? { ...reached, implStage: "DONE" }
-      : filter === "progress"
-        ? { ...reached, implStage: { in: ["PLANNED", "IN_PROGRESS", "STALLED"] } }
-        : filter === "answered"
-          ? { ...reached, status: "ANSWERED", implStage: null }
-          : reached;
+  const answered: Prisma.InitiativeWhereInput = { status: "ANSWERED" };
+  const byFilter: Record<ResultFilter, Prisma.InitiativeWhereInput> = {
+    all: answered,
+    done: { ...answered, implStage: "DONE" },
+    progress: { ...answered, implStage: { in: ["PLANNED", "IN_PROGRESS", "STALLED"] } },
+    answered: { ...answered, implStage: null },
+  };
 
-  const [items, reachedN, answeredN, acceptedN, doneN, progressN, explainedN, waitingN] = await Promise.all([
+  const [items, allN, doneN, progressN, explainedN, waitingN] = await Promise.all([
     prisma.initiative.findMany({
-      where,
+      where: byFilter[filter],
       include: resultInclude,
       orderBy: [{ implementedAt: { sort: "desc", nulls: "last" } }, { answeredAt: { sort: "desc", nulls: "last" } }, { thresholdAt: "desc" }],
       take: 100,
     }),
-    prisma.initiative.count({ where: reached }),
-    prisma.initiative.count({ where: { ...reached, status: "ANSWERED" } }),
-    prisma.initiative.count({ where: { ...reached, implStage: { not: null } } }),
-    prisma.initiative.count({ where: { ...reached, implStage: "DONE" } }),
-    prisma.initiative.count({ where: { ...reached, implStage: { in: ["PLANNED", "IN_PROGRESS", "STALLED"] } } }),
-    prisma.initiative.count({ where: { ...reached, status: "ANSWERED", implStage: null } }),
-    prisma.initiative.count({ where: { ...reached, status: { in: ["THRESHOLD_MET", "OVERDUE"] } } }),
+    prisma.initiative.count({ where: byFilter.all }),
+    prisma.initiative.count({ where: byFilter.done }),
+    prisma.initiative.count({ where: byFilter.progress }),
+    prisma.initiative.count({ where: byFilter.answered }),
+    prisma.initiative.count({ where: { status: { in: ["THRESHOLD_MET", "OVERDUE"] } } }),
   ]);
 
   return {
     items,
     stats: {
-      reached: reachedN,
-      answered: answeredN,
-      accepted: acceptedN,
+      all: allN,
       done: doneN,
       progress: progressN,
       /** Тайлбар өгсөн эсвэл татгалзсан — «answered» шүүлтүүртэй ижил нөхцөл. */
       explained: explainedN,
+      /** Босго давсан ч хариу хүлээж буй — нүүрний «Хариу хүлээж буй» таб. */
       waiting: waitingN,
     },
   };

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { prisma, type Audience, type InitiativeStatus } from "@/lib/prisma";
 import { currentUser } from "@/lib/auth/session";
 import { countInitiatives, listInitiatives } from "@/lib/domain/initiatives";
@@ -19,6 +20,10 @@ export default async function Home({
   searchParams: Promise<{ tab?: string; cat?: string; aud?: string; q?: string; page?: string }>;
 }) {
   const sp = await searchParams;
+  // Хуучин табын холбоос: хариу гарсан нь «Үр дүн» рүү, бусад нь шинэ нэр рүүгээ.
+  if (sp.tab === "answered") redirect("/results");
+  if (sp.tab === "threshold") sp.tab = "waiting";
+  if (sp.tab === "closed") sp.tab = "expired";
   const tab = INITIATIVE_TABS.find((t) => t.key === sp.tab) ?? INITIATIVE_TABS[0];
   const aud = sp.aud && sp.aud in AUDIENCES ? (sp.aud as Audience) : undefined;
   const q = sp.q?.trim() || undefined;

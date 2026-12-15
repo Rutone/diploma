@@ -5,7 +5,7 @@ import { postImplementationUpdate, resultsOverview, scheduleMissed } from "@/lib
 import { resetDatabase, seedFixtures, type Fixtures } from "./fixtures";
 
 /**
- * «Үр дүн» — босго давсан санаачилгын албан хариу, хэрэгжилтийн явц.
+ * «Үр дүн» — албан хариу гарсан санаачилга, хэрэгжилтийн явц.
  */
 
 let f: Fixtures;
@@ -150,9 +150,13 @@ describe("Хэрэгжилтийн мэдээ", () => {
 });
 
 describe("Үр дүнгийн хуудас", () => {
-  it("босго давсан бүх санаачилгыг тоолж, шүүлтүүрээр ялгана", async () => {
+  it("зөвхөн албан хариу гарсан санаачилгыг тоолж, шүүлтүүрээр ялгана", async () => {
+    const waiting = await reached(); // хариу хүлээж буй — үр дүнд орохгүй
     const all = await resultsOverview("all");
-    expect(all.stats.reached).toBeGreaterThanOrEqual(7);
+    expect(all.stats.all).toBeGreaterThanOrEqual(7);
+    expect(all.items.every((i) => i.status === "ANSWERED")).toBe(true);
+    expect(all.items.some((i) => i.id === waiting)).toBe(false);
+    expect(all.stats.waiting).toBeGreaterThanOrEqual(1);
     expect(all.stats.done).toBeGreaterThanOrEqual(1);
     const done = await resultsOverview("done");
     expect(done.items.every((i) => i.implStage === "DONE")).toBe(true);
@@ -160,7 +164,7 @@ describe("Үр дүнгийн хуудас", () => {
     expect(answered.items.every((i) => i.status === "ANSWERED" && i.implStage === null)).toBe(true);
     // Хуудасны 4 тоо нь шүүлтүүр бүрийн жагсаалттай таарна.
     const progress = await resultsOverview("progress");
-    expect(all.stats.reached).toBe(all.items.length);
+    expect(all.stats.all).toBe(all.items.length);
     expect(all.stats.done).toBe(done.items.length);
     expect(all.stats.progress).toBe(progress.items.length);
     expect(all.stats.explained).toBe(answered.items.length);
