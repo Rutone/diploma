@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { logout } from "@/app/actions";
-import Footer from "./footer";
 import {
   IconHome, IconFlag, IconBulb, IconMegaphone, IconBook, IconShield,
   IconMenu, IconClose, IconMoon, IconSun, IconUser, IconCalendar,
@@ -155,8 +154,6 @@ export default function Shell({
       setToggled((t) => ({ ...t, [key]: !isOpen }));
     }
   }
-
-  const isOfficer = user && user.role !== "MEMBER";
 
   const manage: NavLeaf[] = [
     ...(user && user.desk !== null ? [{ href: "/unit", label: "Нэгжийн самбар", count: user.desk }] : []),
@@ -360,7 +357,7 @@ export default function Shell({
         <IconArrowRight size={14} />
       </button>
 
-      {/* ── Баруун тал: толгой, гарчиг, агуулга, хөл ── */}
+      {/* ── Баруун тал: толгой, гарчиг, агуулга ── */}
       <div className="shell-main">
         <header className="topbar">
           <button type="button" className="hdr-btn topbar-burger" onClick={() => setOpen(true)} aria-label="Цэс нээх">
@@ -438,7 +435,6 @@ export default function Shell({
           <div className="mx-auto max-w-[1180px]">{children}</div>
         </main>
 
-        <Footer note={isOfficer ? "удирдлагын эрхээр нэвтэрсэн" : undefined} />
       </div>
     </div>
   );
