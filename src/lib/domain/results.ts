@@ -106,7 +106,7 @@ export async function resultsOverview(filter: ResultFilter = "all") {
           ? { ...reached, status: "ANSWERED", implStage: null }
           : reached;
 
-  const [items, reachedN, answeredN, acceptedN, doneN, progressN, waitingN] = await Promise.all([
+  const [items, reachedN, answeredN, acceptedN, doneN, progressN, explainedN, waitingN] = await Promise.all([
     prisma.initiative.findMany({
       where,
       include: resultInclude,
@@ -118,12 +118,22 @@ export async function resultsOverview(filter: ResultFilter = "all") {
     prisma.initiative.count({ where: { ...reached, implStage: { not: null } } }),
     prisma.initiative.count({ where: { ...reached, implStage: "DONE" } }),
     prisma.initiative.count({ where: { ...reached, implStage: { in: ["PLANNED", "IN_PROGRESS", "STALLED"] } } }),
+    prisma.initiative.count({ where: { ...reached, status: "ANSWERED", implStage: null } }),
     prisma.initiative.count({ where: { ...reached, status: { in: ["THRESHOLD_MET", "OVERDUE"] } } }),
   ]);
 
   return {
     items,
-    stats: { reached: reachedN, answered: answeredN, accepted: acceptedN, done: doneN, progress: progressN, waiting: waitingN },
+    stats: {
+      reached: reachedN,
+      answered: answeredN,
+      accepted: acceptedN,
+      done: doneN,
+      progress: progressN,
+      /** Тайлбар өгсөн эсвэл татгалзсан — «answered» шүүлтүүртэй ижил нөхцөл. */
+      explained: explainedN,
+      waiting: waitingN,
+    },
   };
 }
 

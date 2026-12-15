@@ -200,6 +200,15 @@
 }
 
 @layer components {
+  /* Тоон үзүүлэлт (StatTile): том тоо + тайлбар нэг мөрөнд. */
+  .stat-tile {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 7px 12px;
+    border-radius: 8px;
+  }
+
   /* ── Карт ───────────────────────────────────────────────────────── */
   .card {
     background: var(--surface);

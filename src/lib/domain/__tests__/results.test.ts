@@ -158,6 +158,12 @@ describe("Үр дүнгийн хуудас", () => {
     expect(done.items.every((i) => i.implStage === "DONE")).toBe(true);
     const answered = await resultsOverview("answered");
     expect(answered.items.every((i) => i.status === "ANSWERED" && i.implStage === null)).toBe(true);
+    // Хуудасны 4 тоо нь шүүлтүүр бүрийн жагсаалттай таарна.
+    const progress = await resultsOverview("progress");
+    expect(all.stats.reached).toBe(all.items.length);
+    expect(all.stats.done).toBe(done.items.length);
+    expect(all.stats.progress).toBe(progress.items.length);
+    expect(all.stats.explained).toBe(answered.items.length);
   });
 
   it("товлосон хугацаа өнгөрсөн ч дуусаагүйг илрүүлнэ", () => {

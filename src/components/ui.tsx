@@ -481,7 +481,7 @@ export function StatTile({
     violet: "var(--violet)",
   };
   return (
-    <div className="side-tile">
+    <div className="stat-tile">
       <div className="text-[22px] font-semibold leading-tight" style={{ color: fg[tone] }}>
         {typeof value === "number" ? fmtNum(value) : value}
       </div>

@@ -34,27 +34,17 @@ export default async function ResultsPage({
   const asked = (await searchParams).f;
   const f = FILTERS.find((x) => x.key === asked)?.key ?? "all";
   const { items, stats } = await resultsOverview(f);
-  const acceptedPct = stats.answered > 0 ? Math.round((stats.accepted / stats.answered) * 100) : null;
 
   return (
     <div className="space-y-5">
-      <div>
-        <h2 className="text-[19px] font-semibold">Таны дуу хоолой юунд хүрсэн бэ</h2>
-        <p className="text-[14px] text-ink3 mt-1 max-w-[760px] leading-relaxed">
-          Хангалттай дэмжлэг авч босго давсан санаачилга бүрт хариуцсан нэгж албан хариу өгч,
-          хүлээн авсан бол хэрэгжилтийн явцаа энд тайлагнана. Мэдээ бүр нийтэд ил, засварлагдахгүй.
-        </p>
-      </div>
+      <h2 className="text-[19px] font-semibold">Таны дуу хоолой ямар үр дүнд хүрсэн бэ?</h2>
 
+      {/* Доорх шүүлтүүр бүрт хэдэн санаачилга байгааг харуулна. */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <StatTile label="Босго давсан" value={stats.reached} tone="blue" />
-        <StatTile label="Албан хариу авсан" value={stats.answered} />
-        <StatTile
-          label={acceptedPct === null ? "Хэрэгжүүлэхээр хүлээн авсан" : `Хүлээн авсан (хариуны ${acceptedPct}%)`}
-          value={stats.accepted}
-          tone="amber"
-        />
+        <StatTile label="Бүгд" value={stats.reached} tone="blue" />
         <StatTile label="Хэрэгжсэн" value={stats.done} tone="green" />
+        <StatTile label="Хэрэгжиж буй" value={stats.progress} tone="amber" />
+        <StatTile label="Тайлбар, татгалзсан" value={stats.explained} />
       </div>
 
       {stats.waiting > 0 && (
