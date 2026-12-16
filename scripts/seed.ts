@@ -37,6 +37,7 @@ import {
 } from "../src/lib/rules/deadline";
 import { addCivilDays, civilToDbDate, endOfCivilDay, toCivilDate } from "../src/lib/rules/dates";
 import { TEST_ACCOUNTS } from "../src/lib/auth/test-accounts";
+import { ensureResultInitiatives } from "./results-data";
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -160,6 +161,8 @@ async function main() {
       console.log(`Сан хоосон биш (${existing.toLocaleString("mn-MN")} хэрэглэгч). Seed алгасав.`);
       const added = await ensureTestAccounts();
       if (added > 0) console.log(`Нэвтрэх хуудасны дутуу ${added} туршилтын бүртгэл нэмэв.`);
+      const results = await ensureResultInitiatives(prisma);
+      if (results > 0) console.log(`«Үр дүн» хуудасны ${results} санаачилга нэмэв.`);
       return;
     }
     console.log("Сан хоосон байна — жишээ өгөгдлөөр дүүргэнэ.");
@@ -852,6 +855,8 @@ async function main() {
       });
     }
   }
+
+  await ensureResultInitiatives(prisma);
 
   const counts = {
     хэрэглэгч: await prisma.user.count(),
