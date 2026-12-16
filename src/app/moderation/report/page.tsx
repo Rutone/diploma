@@ -11,10 +11,12 @@ import {
 } from "@/lib/domain/report";
 import { Notice, StatTile } from "@/components/ui";
 import { PrintButton } from "@/components/client";
+import { BarList, SegmentedBar } from "@/components/charts";
+import ChartTooltips from "@/components/chart-tooltip";
 import { fmtLongDate, fmtNum } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "А/106 тайлан" };
+export const metadata: Metadata = { title: "Тайлан" };
 
 const FIRST_YEAR = 2025;
 
@@ -106,118 +108,133 @@ export default async function ReportPage({
         <StatTile label="Шатандаа байгаа" value={rep.totals.pending} tone="amber" />
       </div>
 
-      <section className="card p-4 sm:p-5">
-        <h3 className="sec-title">1. Хүсэлт гаргагчаар</h3>
-        <div className="table-wrap mt-3">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th scope="col">Бүлэг</th>
-                {COLS.map((c) => (
-                  <th key={c.key} scope="col" title={c.hint} className="num">
-                    {c.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {REPORT_GROUPS.map((g) => (
-                <tr key={g.key}>
-                  <th scope="row">{g.label}</th>
-                  {COLS.map((c) => (
-                    <td key={c.key} className="num">
-                      {cell(rep.byGroup[g.key], c.key)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <th scope="row">Нийт</th>
-                {COLS.map((c) => (
-                  <td key={c.key} className="num">
-                    {cell(rep.totals, c.key)}
-                  </td>
-                ))}
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-        <p className="hint mt-2">
-          «Бусад тал» — эцэг эх, асран хамгаалагч зэрэг (журмын 2.1). Платформд одоогоор зөвхөн
-          ШУТИС-ийн SSO хэрэглэгч нэвтэрдэг тул энэ мөр хоосон байж болно.
-        </p>
-      </section>
+      {rep.total === 0 ? (
+        <Notice tone="gray" title="Хүсэлт бүртгэгдээгүй">
+          {academicYearLabel(year)}-д платформоор санал, гомдол ирээгүй байна.
+        </Notice>
+      ) : (
+        <ChartTooltips>
+          <div className="space-y-4">
+            {/* ── 1. Хэн хандсан, хэрхэн шийдвэрлэсэн ── */}
+            <section className="card p-4 sm:p-5">
+              <h3 className="sec-title">1. Хүсэлт гаргагчаар</h3>
+              <div className="grid md:grid-cols-2 gap-x-8 gap-y-5 mt-4">
+                <div>
+                  <h4 className="report-sub">Хэн хандсан</h4>
+                  <SegmentedBar
+                    label="Хүсэлт гаргагчийн бүлгээр: суралцагч, багш ажилтан, бусад тал"
+                    parts={REPORT_GROUPS.map((g, i) => ({
+                      label: g.label,
+                      value: rep.byGroup[g.key].received,
+                      slot: (i + 1) as 1 | 2 | 3,
+                    }))}
+                  />
+                </div>
+                <div>
+                  <h4 className="report-sub">Хэрхэн шийдвэрлэсэн</h4>
+                  <BarList
+                    total={rep.totals.received}
+                    rows={[
+                      { label: "Хариу өгсөн", value: rep.totals.answered },
+                      { label: "Шатандаа", value: rep.totals.pending, hint: "Шийдвэрлэгдэж буй" },
+                      { label: "Шилжүүлсэн", value: rep.totals.transferred, hint: "Өөр нэгжид шилжсэн" },
+                      { label: "Хугацаа хэтрүүлсэн", value: rep.totals.late, alert: true },
+                      {
+                        label: "Дахин хандсан",
+                        value: rep.totals.reapplied,
+                        hint: "Хариуг хангалтгүй гэж үзээд санаачилга болгосон",
+                      },
+                    ]}
+                  />
+                </div>
+              </div>
 
-      <div className="grid md:grid-cols-2 gap-4">
-        <section className="card p-4 sm:p-5">
-          <h3 className="sec-title">2. Асуудлын бүлгээр</h3>
-          {rep.byCategory.length === 0 ? (
-            <p className="text-[14px] text-ink3 mt-3">Энэ хичээлийн жилд хүсэлт бүртгэгдээгүй.</p>
-          ) : (
-            <div className="table-wrap mt-3">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Ангилал</th>
-                    <th scope="col" className="num">Тоо</th>
-                    <th scope="col" className="num">Хувь</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rep.byCategory.map((c) => (
-                    <tr key={c.name}>
-                      <th scope="row">{c.name}</th>
-                      <td className="num">{fmtNum(c.count)}</td>
-                      <td className="num">{c.share}%</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              {/* Журмын ЧХ-М011 маягт яг энэ хүснэгтийг шаарддаг — хэвлэхэд ч хэрэгтэй. */}
+              <div className="mt-6">
+                <h4 className="report-sub">ЧХ-М011 маягтын хүснэгт</h4>
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Бүлэг</th>
+                        {COLS.map((c) => (
+                          <th key={c.key} scope="col" title={c.hint} className="num">
+                            {c.label}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {REPORT_GROUPS.map((g) => (
+                        <tr key={g.key}>
+                          <th scope="row">{g.label}</th>
+                          {COLS.map((c) => (
+                            <td key={c.key} className="num">
+                              {cell(rep.byGroup[g.key], c.key)}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <th scope="row">Нийт</th>
+                        {COLS.map((c) => (
+                          <td key={c.key} className="num">
+                            {cell(rep.totals, c.key)}
+                          </td>
+                        ))}
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+              <p className="hint mt-2">
+                «Бусад тал» — эцэг эх, асран хамгаалагч зэрэг (журмын 2.1). Платформд одоогоор зөвхөн
+                ШУТИС-ийн SSO хэрэглэгч нэвтэрдэг тул энэ бүлэг хоосон байж болно.
+              </p>
+            </section>
+
+            <div className="grid md:grid-cols-2 gap-4 items-start">
+              {/* ── 2. Асуудлын бүлэг ── */}
+              <section className="card p-4 sm:p-5">
+                <h3 className="sec-title">2. Асуудлын бүлгээр</h3>
+                <div className="mt-4">
+                  <BarList
+                    total={rep.total}
+                    rows={rep.byCategory.map((c) => ({ label: c.name, value: c.count }))}
+                  />
+                </div>
+              </section>
+
+              {/* ── 3. Төрөл, сэтгэл ханамж ── */}
+              <section className="card p-4 sm:p-5">
+                <h3 className="sec-title">3. Төрөл, сэтгэл ханамж</h3>
+                <h4 className="report-sub mt-4">Хүсэлтийн төрөл</h4>
+                <SegmentedBar
+                  label="Хүсэлтийн төрөл: гомдол, санал"
+                  parts={[
+                    { label: "Гомдол", value: rep.byKind.complaint, slot: 1 },
+                    { label: "Санал (өргөдөл)", value: rep.byKind.suggestion, slot: 2 },
+                  ]}
+                />
+                <h4 className="report-sub mt-5">Хариунд өгсөн үнэлгээ</h4>
+                <BarList
+                  rows={[
+                    { label: "Сэтгэл хангалуун", value: rep.ratings.satisfied },
+                    { label: "Хэсэгчлэн хангалуун", value: rep.ratings.partly },
+                    { label: "Сэтгэл хангалуун бус", value: rep.ratings.unsatisfied, alert: true },
+                  ]}
+                />
+                <p className="hint mt-4">
+                  Нэрээ нууцалсан {fmtNum(rep.anonymous)} · Бүх хүсэлт цахим платформоор ирсэн. Цаас,
+                  и-мэйл, Google Form зэрэг бусад сувгаар ирсэн хүсэлт энэ тайланд орохгүй.
+                </p>
+              </section>
             </div>
-          )}
-        </section>
-
-        <section className="card p-4 sm:p-5">
-          <h3 className="sec-title">3. Төрөл, суваг, сэтгэл ханамж</h3>
-          <table className="data-table mt-3">
-            <tbody>
-              <tr>
-                <th scope="row">Гомдол</th>
-                <td className="num">{fmtNum(rep.byKind.complaint)}</td>
-              </tr>
-              <tr>
-                <th scope="row">Санал (өргөдөл)</th>
-                <td className="num">{fmtNum(rep.byKind.suggestion)}</td>
-              </tr>
-              <tr>
-                <th scope="row">Нэрээ нууцалсан</th>
-                <td className="num">{fmtNum(rep.anonymous)}</td>
-              </tr>
-              <tr>
-                <th scope="row">Суваг: цахим платформ</th>
-                <td className="num">{rep.total > 0 ? "100%" : "—"}</td>
-              </tr>
-              <tr>
-                <th scope="row">Сэтгэл хангалуун</th>
-                <td className="num">{fmtNum(rep.ratings.satisfied)}</td>
-              </tr>
-              <tr>
-                <th scope="row">Хэсэгчлэн хангалуун</th>
-                <td className="num">{fmtNum(rep.ratings.partly)}</td>
-              </tr>
-              <tr>
-                <th scope="row">Сэтгэл хангалуун бус</th>
-                <td className="num">{fmtNum(rep.ratings.unsatisfied)}</td>
-              </tr>
-            </tbody>
-          </table>
-          <p className="hint mt-2">
-            Цаас, и-мэйл, Google Form зэрэг бусад сувгаар ирсэн хүсэлт энэ тайланд орохгүй.
-          </p>
-        </section>
-      </div>
+          </div>
+        </ChartTooltips>
+      )}
 
       <Notice tone="gray" title="Тайлангийн тухай">
         Журмын 7.10-т заасны дагуу хичээлийн жил бүр (9-р сарын 1 – 8-р сарын 31) гаргана. Тоо

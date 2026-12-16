@@ -227,6 +227,13 @@
     font-weight: 600;
     color: var(--ink);
   }
+  /* Тайлангийн картын доторх дэд гарчиг — графикийн нэр. */
+  .report-sub {
+    margin-bottom: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink2);
+  }
   .card .sec-title:first-child,
   .card > :first-child > .sec-title:first-child {
     text-align: center;

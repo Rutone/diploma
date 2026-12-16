@@ -32,7 +32,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/requests\/new$/, "Санал, гомдол илгээх"],
   [/^\/requests/, "Миний санал, гомдол"],
   [/^\/unit/, "Нэгжийн самбар"],
-  [/^\/moderation\/report/, "А/106 тайлан"],
+  [/^\/moderation\/report/, "Тайлан"],
   [/^\/moderation/, "Модерацын самбар"],
   [/^\/admin/, "Админ самбар"],
   [/^\/notifications/, "Мэдэгдэл"],
@@ -160,7 +160,7 @@ export default function Shell({
     ...(user && (user.role === "MODERATOR" || user.role === "ADMIN")
       ? [
           { href: "/moderation", label: "Модерацын самбар", count: user.queue ?? 0 },
-          { href: "/moderation/report", label: "А/106 тайлан, бүртгэл" },
+          { href: "/moderation/report", label: "Тайлан" },
         ]
       : []),
     ...(user && user.role === "ADMIN" ? [{ href: "/admin", label: "Админ самбар" }] : []),
